@@ -149,18 +149,3 @@ para o voltar a ligar basta pedir: é repor o botão no cabeçalho.
 É quase sempre uma vírgula a mais ou a menos, ou uma plica por fechar num
 ficheiro de `conteudo/`. Abre a página no browser, carrega em F12 e vê a consola:
 a mensagem a vermelho diz o ficheiro e a linha do erro.
-
-## Edifício 3D do topo da página inicial
-
-O topo mostra um edifício em 3D que passa de modelo digital a obra construída
-quando o rato vai da esquerda para a direita. Em ecrãs táteis constrói-se sozinho
-e também responde ao dedo. O site usa `assets/js/topo3d.js`, que é um ficheiro gerado: não o
-editar. A fonte é `ferramentas/topo3d/topo3d.src.js`. Para o voltar a gerar:
-
-```
-cd ferramentas/topo3d
-npm install --no-save three@0.180 esbuild
-npx esbuild topo3d.src.js --bundle --minify --format=iife --legal-comments=inline --outfile=../../assets/js/topo3d.js
-```
-
-Num navegador sem WebGL aparece a imagem `assets/img/topo-digital.jpg`.

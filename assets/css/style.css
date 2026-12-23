@@ -550,7 +550,15 @@ p {
 .hero-modelo {
   position: absolute;
   inset: 0;
-  background: url('../img/topo/21.webp') right center / cover no-repeat;
+  background: url('../img/topo/capa.webp') right center / cover no-repeat;
+}
+
+/* Escurece o lado do texto, para se ler bem sobre as luzes do fundo */
+.hero-modelo::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, rgba(6, 12, 26, 0.9), rgba(6, 12, 26, 0.76) 32%, transparent 60%);
 }
 
 .topo-vivo .hero-modelo {
@@ -574,6 +582,10 @@ p {
   .hero-modelo {
     background-size: auto 430px;
     background-position: 86% bottom;
+  }
+
+  .hero-modelo::after {
+    display: none;
   }
 }
 
@@ -1961,6 +1973,17 @@ p {
 @media (min-width: 601px) and (max-width: 860px) {
   .hero:not(.hero-sm) {
     padding-bottom: 490px;
+  }
+}
+
+/* Título em duas linhas, para o edifício ter espaço à direita */
+@media (min-width: 861px) {
+  .hero:not(.hero-sm) .h1-accent {
+    display: block;
+  }
+
+  .hero:not(.hero-sm) .h1-brand {
+    line-height: 1;
   }
 }
 

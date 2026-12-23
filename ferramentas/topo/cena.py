@@ -13,7 +13,8 @@ from mathutils import Matrix, Vector
 
 PASTA, N, LARG, AMOSTRAS = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), int(sys.argv[4])
 INDICES = [int(i) for i in sys.argv[5:]] or list(range(N))
-ASPETO = 2.4
+ASPETO = 2.2
+FUNDO = os.environ.get('FUNDO', 'cidade')
 os.makedirs(PASTA, exist_ok=True)
 
 # ---------------------------------------------------------------- geometria
@@ -200,7 +201,54 @@ def vidro(nome, tinta, reflexo=.12):
     return m
 
 
-NEVOA = (.085, .115, .15)   # cor do horizonte, no céu e na névoa
+NEVOA = (.0045 / .42, .0125 / .42, .032 / .42) if FUNDO == 'digital' else (.085, .115, .15)   # cor do horizonte, no céu e na névoa
+
+
+def grelha(nt, p, out, geo):
+    """O terreno só existe à volta da obra; daí para fora é a grelha do modelo digital."""
+    def conta(op, a, b=None):
+        n = nt.nodes.new('ShaderNodeMath')
+        n.operation = op
+        for k, v in enumerate((a, b)):
+            if v is None:
+                continue
+            if isinstance(v, (int, float)):
+                n.inputs[k].default_value = v
+            else:
+                nt.links.new(v, n.inputs[k])
+        return n.outputs[0]
+
+    def faixa(v, de, ate):
+        n = nt.nodes.new('ShaderNodeMapRange')
+        n.interpolation_type = 'SMOOTHSTEP'
+        n.inputs['From Min'].default_value, n.inputs['From Max'].default_value = de, ate
+        nt.links.new(v, n.inputs['Value'])
+        return n.outputs[0]
+
+    xyz = nt.nodes.new('ShaderNodeSeparateXYZ')
+    nt.links.new(geo.outputs['Position'], xyz.inputs[0])
+    x, y = xyz.outputs[0], xyz.outputs[1]
+    linhas = None
+    for passo, larg, forca in ((8, .07, .55), (40, .16, 1.0)):
+        for c in (x, y):
+            perto = conta('MULTIPLY', conta('PINGPONG', conta('DIVIDE', c, passo), .5), passo)
+            v = conta('MULTIPLY', conta('LESS_THAN', perto, larg), forca)
+            linhas = v if linhas is None else conta('MAXIMUM', linhas, v)
+    raio = conta('SQRT', conta('ADD', conta('POWER', conta('SUBTRACT', x, 6), 2), conta('POWER', conta('MULTIPLY', conta('ADD', y, 12), 1.25), 2)))
+    longe = faixa(raio, 330, 40)
+    e = nt.nodes.new('ShaderNodeEmission')
+    e.inputs[0].default_value = (.04, .42, 1, 1)
+    nt.links.new(conta('MULTIPLY', conta('MULTIPLY', linhas, longe), .75), e.inputs[1])
+    base = nt.nodes.new('ShaderNodeEmission')
+    base.inputs[0].default_value = (.0045, .0125, .032, 1)
+    soma = nt.nodes.new('ShaderNodeAddShader')
+    nt.links.new(e.outputs[0], soma.inputs[0])
+    nt.links.new(base.outputs[0], soma.inputs[1])
+    mx = nt.nodes.new('ShaderNodeMixShader')
+    nt.links.new(faixa(raio, 46, 62), mx.inputs[0])
+    nt.links.new(p.outputs[0], mx.inputs[1])
+    nt.links.new(soma.outputs[0], mx.inputs[2])
+    nt.links.new(mx.outputs[0], out.inputs[0])
 
 
 def chao(nome, acabado):
@@ -253,6 +301,32 @@ def chao(nome, acabado):
         b.inputs['Distance'].default_value = .28
         nt.links.new(soma.outputs[0], b.inputs['Height'])
         nt.links.new(b.outputs[0], p.inputs['Normal'])
+    if FUNDO == 'digital':
+        grelha(nt, p, out, geo)
+        return m
+    if FUNDO == 'cidade':   # fora do terreno é asfalto
+        xyz = nt.nodes.new('ShaderNodeSeparateXYZ')
+        nt.links.new(geo.outputs['Position'], xyz.inputs[0])
+        def passa(saida, op, valor):
+            n = nt.nodes.new('ShaderNodeMath')
+            n.operation = op
+            n.inputs[1].default_value = valor
+            nt.links.new(saida, n.inputs[0])
+            return n.outputs[0]
+        fora = nt.nodes.new('ShaderNodeMath')
+        fora.operation = 'MAXIMUM'
+        nt.links.new(passa(xyz.outputs[0], 'LESS_THAN', -61), fora.inputs[0])
+        nt.links.new(passa(xyz.outputs[1], 'GREATER_THAN', 55), fora.inputs[1])
+        asf = nt.nodes.new('ShaderNodeBsdfPrincipled')
+        nt.links.new(rampa(fino, (.3, (.022, .023, .025)), (.7, (.045, .046, .048))), asf.inputs['Base Color'])
+        asf.inputs['Roughness'].default_value = .42
+        mr = nt.nodes.new('ShaderNodeMixShader')
+        nt.links.new(fora.outputs[0], mr.inputs[0])
+        nt.links.new(p.outputs[0], mr.inputs[1])
+        nt.links.new(asf.outputs[0], mr.inputs[2])
+        superficie = mr
+    else:
+        superficie = p
     # névoa com a distância
     cam = nt.nodes.new('ShaderNodeCameraData')
     f = nt.nodes.new('ShaderNodeMapRange')
@@ -263,7 +337,7 @@ def chao(nome, acabado):
     em.inputs[0].default_value = (*(c * .38 for c in NEVOA), 1)
     mx = nt.nodes.new('ShaderNodeMixShader')
     nt.links.new(f.outputs[0], mx.inputs[0])
-    nt.links.new(p.outputs[0], mx.inputs[1])
+    nt.links.new(superficie.outputs[0], mx.inputs[1])
     nt.links.new(em.outputs[0], mx.inputs[2])
     nt.links.new(mx.outputs[0], out.inputs[0])
     return m
@@ -312,6 +386,10 @@ MAT = {
     'folha': material('folha', (.055, .105, .03), .55, ruido=.55, escala=.9),
     'folha2': material('folha2', (.08, .12, .035), .55, ruido=.55, escala=.9),
     'relva': material('relva', (.035, .062, .02), .95, ruido=.6, escala=2.5, relevo=1),
+    'montra': material('montra', emis=(1, .72, .42), forca=.55),
+    'montra2': material('montra2', emis=(.55, .78, 1), forca=.35),
+    'passeio': material('passeio', (.24, .235, .225), .8, ruido=.25, escala=1.5),
+    'azul': material('azul', (.02, .12, .22), .3, verniz=.6),
     'longe': material('longe', emis=(.012, .019, .030), forca=1),
     'linha': material('linha', emis=(.03, .46, 1), forca=2.3),
     'linhaf': material('linhaf', emis=(.03, .40, 1), forca=.6),
@@ -319,6 +397,75 @@ MAT = {
     'vidro': vidro('vidro', (.84, .9, .91), .07),
     'vidrocab': vidro('vidrocab', (.25, .32, .36), .2),
 }
+def fachada(nome, parede, passo, andar, acesas):
+    """Fachada de um prédio vizinho: janelas em grelha, umas acesas e outras não, com névoa."""
+    m = bpy.data.materials.new(nome)
+    m.use_nodes = True
+    m.cycles.emission_sampling = 'NONE'
+    nt = m.node_tree
+    p, out = nt.nodes['Principled BSDF'], nt.nodes['Material Output']
+
+    def conta(op, a, b=None):
+        n = nt.nodes.new('ShaderNodeMath')
+        n.operation = op
+        for k, v in enumerate((a, b)):
+            if isinstance(v, (int, float)):
+                n.inputs[k].default_value = v
+            elif v is not None:
+                nt.links.new(v, n.inputs[k])
+        return n.outputs[0]
+
+    geo = nt.nodes.new('ShaderNodeNewGeometry')
+    q, n = nt.nodes.new('ShaderNodeSeparateXYZ'), nt.nodes.new('ShaderNodeSeparateXYZ')
+    nt.links.new(geo.outputs['Position'], q.inputs[0])
+    nt.links.new(geo.outputs['Normal'], n.inputs[0])
+    u = conta('ADD', conta('MULTIPLY', q.outputs[0], conta('GREATER_THAN', conta('ABSOLUTE', n.outputs[1]), .5)),
+              conta('MULTIPLY', q.outputs[1], conta('GREATER_THAN', conta('ABSOLUTE', n.outputs[0]), .5)))
+    cu, cz = conta('DIVIDE', u, passo), conta('DIVIDE', q.outputs[2], andar)
+    fu, fz = conta('FRACT', cu), conta('FRACT', cz)
+    jan = conta('MULTIPLY', conta('LESS_THAN', conta('ABSOLUTE', conta('SUBTRACT', fu, .5)), .33), conta('LESS_THAN', conta('ABSOLUTE', conta('SUBTRACT', fz, .52)), .27))
+    jan = conta('MULTIPLY', jan, conta('LESS_THAN', conta('ABSOLUTE', n.outputs[2]), .5))
+    cel = nt.nodes.new('ShaderNodeCombineXYZ')
+    nt.links.new(conta('FLOOR', cu), cel.inputs[0])
+    nt.links.new(conta('FLOOR', cz), cel.inputs[1])
+    nt.links.new(conta('MULTIPLY', n.outputs[0], 7), cel.inputs[2])
+    al = nt.nodes.new('ShaderNodeTexWhiteNoise')
+    nt.links.new(cel.outputs[0], al.inputs['Vector'])
+    luz = conta('MULTIPLY', conta('GREATER_THAN', al.outputs['Value'], 1 - acesas), jan)
+    cor = nt.nodes.new('ShaderNodeMix')
+    cor.data_type = 'RGBA'
+    c = [i for i in cor.inputs if i.type == 'RGBA']
+    c[0].default_value, c[1].default_value = (*parede, 1), (.01, .014, .02, 1)
+    nt.links.new(jan, cor.inputs[0])
+    nt.links.new([o for o in cor.outputs if o.type == 'RGBA'][0], p.inputs['Base Color'])
+    rug = conta('SUBTRACT', .8, conta('MULTIPLY', jan, .65))
+    nt.links.new(rug, p.inputs['Roughness'])
+    tom = nt.nodes.new('ShaderNodeValToRGB')
+    tom.color_ramp.elements[0].position, tom.color_ramp.elements[0].color = .0, (1, .55, .24, 1)
+    tom.color_ramp.elements[1].position, tom.color_ramp.elements[1].color = 1, (.95, .86, .7, 1)
+    sc = nt.nodes.new('ShaderNodeSeparateColor')
+    nt.links.new(al.outputs['Color'], sc.inputs[0])
+    nt.links.new(sc.outputs[1], tom.inputs[0])
+    nt.links.new(tom.outputs[0], p.inputs['Emission Color'])
+    nt.links.new(conta('MULTIPLY', luz, conta('ADD', .1, conta('MULTIPLY', sc.outputs[2], .4))), p.inputs['Emission Strength'])
+    cam = nt.nodes.new('ShaderNodeCameraData')
+    f = nt.nodes.new('ShaderNodeMapRange')
+    f.inputs['From Min'].default_value, f.inputs['From Max'].default_value, f.inputs['To Max'].default_value = 150, 900, .85
+    nt.links.new(cam.outputs['View Distance'], f.inputs['Value'])
+    em = nt.nodes.new('ShaderNodeEmission')
+    em.inputs[0].default_value = (*(c * .38 for c in NEVOA), 1)
+    mx = nt.nodes.new('ShaderNodeMixShader')
+    nt.links.new(f.outputs[0], mx.inputs[0])
+    nt.links.new(p.outputs[0], mx.inputs[1])
+    nt.links.new(em.outputs[0], mx.inputs[2])
+    nt.links.new(mx.outputs[0], out.inputs[0])
+    MAT[nome] = m
+
+
+for i, (parede, passo, andar, acesas) in enumerate((((.30, .27, .23), 2.6, 3.1, .34), ((.20, .21, .23), 3.4, 3.3, .42),
+                                                    ((.34, .25, .19), 2.2, 3.0, .28), ((.13, .15, .18), 1.7, 3.5, .5))):
+    fachada(f'vizinho{i}', parede, passo, andar, acesas)
+
 CHAO_OBRA, CHAO_FIM = chao('chao-obra', False), chao('chao-fim', True)
 COL = None
 
@@ -672,8 +819,30 @@ def pessoa(M, passo=.25, braco=.3):
     M.caixa('capacete', .1, 0, 1.69, .2, .22, .02)
 
 
-def grua(M):
-    X, Y, ht = -LX / 2 + 4, LY / 2 + 5, 62
+def drone(M):
+    M.caixa('cabine', 0, 0, 0, .7, .45, .22, .06)
+    M.esfera('preto', .2, 0, -.2, .13, .13)
+    for a, b, cor in ((1, 1, 'laser'), (1, -1, 'laser'), (-1, 1, 'farolim'), (-1, -1, 'farolim')):
+        M.tubo('preto', (0, 0, .05), (a * .65, b * .65, .1), .04, n=6)
+        M.tubo('vidrocab', (a * .65, b * .65, .17), (a * .65, b * .65, .19), .42, n=14)
+        M.esfera(cor, a * .65, b * .65, .02, .1, .08)
+
+
+def carro(M, mat):
+    M.caixa(mat, 0, 0, .62, 4.3, 1.75, .62, .16)
+    M.caixa('vidrocab', -.2, 0, 1.12, 2.3, 1.5, .55, .22)
+    M.caixa(mat, -.25, 0, 1.4, 1.7, 1.35, .06, .02)
+    for a in (-1.35, 1.35):
+        for b in (-.8, .8):
+            roda(M, a, b, .33, .2)
+    for b in (-.6, .6):
+        M.caixa('farol', 2.14, b, .68, .06, .34, .16)
+        M.caixa('farolim', -2.14, b, .72, .06, .34, .14)
+
+
+def grua(M, X=None, Y=None, ht=62):
+    if X is None:
+        X, Y = -LX / 2 + 4, LY / 2 + 5
     e = .95
     n = int(ht / 1.9)
     for j in range(n):
@@ -688,7 +857,7 @@ def grua(M):
     return X, Y, ht
 
 
-def lanca_grua(M, t):
+def lanca_grua(M, t, digital=False):
     for j in range(-8, 26):
         x, x2 = j * 1.7, (j + 1) * 1.7
         for s in (-.6, .6):
@@ -712,6 +881,15 @@ def lanca_grua(M, t):
     M.caixa('grua', x, 0, -5.2, .5, .3, .6, .05)
     for a in (-1.6, 1.6):
         M.tubo('preto', (x, 0, -5.5), (x + a, 0, -7.2), .02)
+    M.esfera('farolim', 0, 0, 7.3, .38, .38)
+    M.esfera('farolim', 43.5, 0, .5, .3, .3)
+    if digital:   # em vez de varões, a grua traz uma peça do modelo
+        k = [(a, b, c) for a in (-1.9, 1.9) for b in (-1.4, 1.4) for c in (-10.6, -7.2)]
+        for a in range(8):
+            for b in range(a + 1, 8):
+                if sum(p != q for p, q in zip(k[a], k[b])) == 1:
+                    M.tubo('laser', (x + k[a][0], *k[a][1:]), (x + k[b][0], *k[b][1:]), .09, n=6)
+        return
     for i in range(6):
         M.tubo('ferrugem', (x - 3, -.3 + i * .12, -7.3), (x + 3, -.3 + i * .12, -7.3), .05)
 
@@ -744,7 +922,8 @@ def estaleiro(nivel, t):
     camiao(M.em(-1 + (nivel - .5) * 26, -29.5, 0, rz=.02, s=1.08))
     contentores(M.em(-26.5, -17, 0, rz=.42))
     X, Y, ht = grua(M)
-    lanca_grua(M.em(X, Y, ht, rz=-.32 + math.sin(t * 4) * .25), t)
+    lanca_grua(M.em(X, Y, ht, rz=1.5 - t * 3.6), t, True)
+    drone(M.em(-24 + 40 * t, -22, 27 + 6 * math.sin(t * 9), rz=t * 3, s=1.5))
     r = random.Random(3)
     # montes de terra
     for x, y, a, h in ((-4.5, -20, 3.6, 1.9), (-1.8, -21.5, 2.6, 1.3), (34, -19, 4, 2.0)):
@@ -844,25 +1023,133 @@ def jardim():
         COL.objects.link(ob)
 
 
-def fundo(nivel):
+_COPAS = []
+
+
+def parque(pontos=None):
+    """Alameda e arvoredo à volta do terreno, com candeeiros, sem prédios."""
+    if not _COPAS:
+        for sem in range(5):
+            M = Molde()
+            arvore(M, 20 + sem)
+            _COPAS.append([(mat, me_de(mat, V, F)) for mat, (V, F) in M.d.items()])
+    r = random.Random(4)
+    mata = pontos is None
+    pontos = pontos or []
+    for y0, y1, n in ((48, 75, 75), (75, 130, 110), (130, 240, 170)) if mata else ():
+        for _ in range(n):
+            y = r.uniform(y0, y1)
+            pontos.append((r.uniform(-130 - y * 1.1, 150 + y), y))
+    for _ in range(90 if mata else 0):
+        pontos.append((r.uniform(-190, -62), r.uniform(-20, 50)))
+    if mata:
+        pontos += [(-58, y) for y in range(-60, 50, 11)]
+    for x, y in pontos:
+        rz, e = r.random() * 6.28, r.uniform(1.0, 1.55)
+        for mat, me in r.choice(_COPAS):
+            ob = bpy.data.objects.new('arvoredo', me)
+            ob.location, ob.rotation_euler, ob.scale = (x, y, 0), (0, 0, rz), (e, e, e)
+            COL.objects.link(ob)
+
+
+def cidade(t):
+    """Ruas e quarteirões à volta, mais baixos do que o edifício, com outras obras e gruas a rodar."""
+    r = random.Random(12)
+    M = Molde()
+    obras = ((-122, 146, 50), (-38, 198, 58), (62, 146, 46), (118, 198, 60), (-210, 265, 64), (190, 265, 56), (20, 345, 70))
+    for fila, y in enumerate((92, 140, 195, 260, 340, 440, 560)):
+        x = -330 - y * .9
+        while x < 620 + y * 1.3:
+            larg, prof = r.uniform(16, 34), r.uniform(15, 24)
+            pisos = r.choice((4, 5, 6, 7, 8))
+            h = pisos * 3.1 + .8 + (fila > 1 and r.random() < .16) * r.uniform(8, 16) + fila * 1.2
+            cx, yy = x + larg / 2, y + r.uniform(-3, 3)
+            livre = all(abs(cx - ox) > larg / 2 + 13 or abs(yy - oy) > 25 for ox, oy, _ in obras)
+            if r.random() > .07 and livre:
+                k = r.randrange(4)
+                M.caixa(f'vizinho{k}', cx, yy, h / 2, larg, prof, h)
+                M.caixa('betao', cx, yy, h + .25, larg + .5, prof + .5, .5)
+                M.caixa('betao', x + larg * r.uniform(.3, .7), yy, h + 1.6, 4.5, 4, 2.6)
+                if fila < 2:
+                    f = yy - prof / 2
+                    M.caixa('betao', cx, f - .5, 3.5, larg, 1.0, .25)
+                    for q in range(int(larg / 3.6)):   # lojas no rés do chão
+                        sorte = r.random()
+                        M.caixa('caixilho', x + 2.2 + q * 3.6, f - .05, 1.65, 3, .1, 2.6)
+                        if sorte < .5:
+                            M.caixa('montra' if sorte < .32 else 'montra2', x + 2.2 + q * 3.6, f - .1, 1.6, 2.7, .06, 2.1)
+                    if k != 3:   # varandas
+                        for col in range(1, int(larg / 5.2)):
+                            for p in range(1, pisos):
+                                bx, bz = x + col * 5.2, p * 3.1 + .75
+                                M.caixa('betao', bx, f - .55, bz, 3, 1.1, .16)
+                                M.caixa('caixilho', bx, f - 1.08, bz + .95, 3, .04, .05)
+                                for q in range(9):
+                                    M.caixa('caixilho', bx - 1.45 + q * .36, f - 1.08, bz + .5, .03, .03, .9)
+            x += larg + r.choice((1.5, 1.5, 1.5, 12))
+    # as outras obras: estrutura à vista e grua, cada uma a rodar para seu lado
+    for i, (ox, oy, ht) in enumerate(obras):
+        pisos = 4 + i % 4
+        for p in range(pisos + 1):
+            M.caixa('betaonovo', ox + 13, oy, p * 3.3 + .15, 20, 15, .3)
+            if p < pisos:
+                for a in range(5):
+                    for b in (-6.8, 0, 6.8):
+                        M.caixa('betaonovo', ox + 3.6 + a * 4.7, oy + b, p * 3.3 + 1.8, .4, .4, 3.1)
+                M.caixa('foco', ox + 6 + (p * 5) % 13, oy - 5, p * 3.3 + 3.05, 1.1, .16, .08)
+        grua(M, ox, oy, ht)
+        lanca_grua(M.em(ox, oy, ht, rz=i * 2.1 + (1 if i % 2 else -1) * t * (2.6 + .5 * (i % 3))), t + i)
+    # rua em frente aos prédios e rua do lado esquerdo
+    M.caixa('passeio', 0, 54, .08, 1500, 4, .16)
+    M.caixa('passeio', 0, 75, .08, 1500, 6, .16)
+    M.caixa('passeio', -60, 0, .08, 3, 104, .16)
+    M.caixa('passeio', -80, 0, .08, 3, 104, .16)
+    M.caixa('relva', -190, 0, .06, 217, 104, .2)
+    for i in range(70):
+        M.caixa('capacete', -280 + i * 8, 64, .02, 3, .16, .02)
+    for i in range(13):
+        M.caixa('capacete', -70, -50 + i * 8, .02, .16, 3, .02)
+    cores = ('cabine', 'preto', 'plasticov', 'caixacarga', 'azul')
+    for i in range(16):
+        v = 1 if i % 2 else -1
+        x = (i * 53 + v * t * 230) % 520 - 270
+        carro(M.em(x, 64 - v * 3.4, .02, rz=0 if v > 0 else math.pi), cores[i % 5])
+    for i in range(5):
+        y = (i * 31 + t * 150) % 150 - 95
+        carro(M.em(-66.5, y, .02, rz=math.pi / 2), cores[(i + 2) % 5])
+    postes = [(-230 + i * 20, 55.2) for i in range(26)] + [(-60.6, -44 + i * 20) for i in range(5)]
+    for x, y in postes:
+        M.tubo('caixilho', (x, y, 0), (x, y, 7), .07, n=6)
+        M.caixa('foco', x, y, 7, .5, .9, .14)
+    M.objetos('cidade')
+    for x, y in postes:
+        if -150 < x < 130:
+            luz = bpy.data.lights.new('rua', 'POINT')
+            luz.energy, luz.color, luz.shadow_soft_size = 1500, (1, .72, .42), .25
+            ob = bpy.data.objects.new('rua', luz)
+            ob.location = (x, y, 6.6)
+            COL.objects.link(ob)
+    r = random.Random(4)
+    parque([(-230 + i * 11 + 5, 75) for i in range(46)] + [(r.uniform(-290, -84), r.uniform(-8, 50)) for _ in range(70)])
+
+
+def me_de(mat, V, F):
+    me = bpy.data.meshes.new('copa')
+    me.from_pydata(V, [], F)
+    me.materials.append(MAT[mat])
+    me.use_fake_user = True
+    return me
+
+
+def fundo(nivel, t):
     me = bpy.data.meshes.new('chao')
     me.from_pydata([(-900, -200, 0), (900, -200, 0), (900, 900, 0), (-900, 900, 0)], [], [(0, 1, 2, 3)])
     me.materials.append(CHAO_FIM if nivel > .93 else CHAO_OBRA)
     COL.objects.link(bpy.data.objects.new('chao', me))
-    r = random.Random(8)
-    M = Molde()
-    # linha de árvores ao longe, na névoa
-    for camada, (y, h) in enumerate(((520, 7),)):
-        vs, fs, x, i = [], [], -800, 0
-        while x < 900:
-            z = h * (.55 + .35 * math.sin(x * .013 + camada) + .35 * r.random())
-            vs += [(x, y, -1), (x, y, z)]
-            if i:
-                fs.append((2 * i - 2, 2 * i, 2 * i + 1, 2 * i - 1))
-            i += 1
-            x += 2.5 + r.random() * 4
-        M.malha('longe', vs, fs)
-    M.objetos('longe')
+    if FUNDO == 'parque':
+        parque()
+    elif FUNDO == 'cidade':
+        cidade(t)
 
 
 # ---------------------------------------------------------------- luz e câmara
@@ -874,6 +1161,7 @@ def preparar():
     c.use_adaptive_sampling = True
     c.adaptive_threshold = .03
     c.use_denoising = True
+    c.filter_width = 1.1
     c.denoiser = 'OPENIMAGEDENOISE'
     c.max_bounces, c.diffuse_bounces, c.glossy_bounces, c.transparent_max_bounces = 5, 3, 3, 12
     c.sample_clamp_indirect = 4
@@ -905,7 +1193,7 @@ def preparar():
     g = nt.nodes.new('ShaderNodeVectorMath')
     g.operation = 'DOT_PRODUCT'
     nt.links.new(tc.outputs['Generated'], g.inputs[0])
-    g.inputs[1].default_value = Vector((.93, .36, .03)).normalized()
+    g.inputs[1].default_value = Vector((.62, .78, .06) if FUNDO == 'digital' else (.93, .36, .03)).normalized()
     gm = nt.nodes.new('ShaderNodeMapRange')
     gm.interpolation_type = 'SMOOTHERSTEP'
     gm.inputs['From Min'].default_value, gm.inputs['From Max'].default_value = .60, 1.05
@@ -923,13 +1211,46 @@ def preparar():
     nt.links.new(baixo.outputs[0], vezes.inputs[1])
     nt.links.new(vezes.outputs[0], so.inputs[0])
     nt.links.new(r.outputs[0], cores[0])
-    cores[1].default_value = (.55, .20, .07, 1)
-    nt.links.new([o for o in so.outputs if o.type == 'RGBA'][0], nt.nodes['Background'].inputs[0])
+    cores[1].default_value = (.012, .085, .20, 1) if FUNDO == 'digital' else (.55, .20, .07, 1)
+    # nuvens baixas, em faixas, acesas pelo poente
+    mp = nt.nodes.new('ShaderNodeMapping')
+    mp.inputs['Scale'].default_value = (1.6, 1.6, 11)
+    nt.links.new(tc.outputs['Generated'], mp.inputs['Vector'])
+    nv = nt.nodes.new('ShaderNodeTexNoise')
+    nv.inputs['Scale'].default_value, nv.inputs['Detail'].default_value, nv.inputs['Distortion'].default_value = 2.1, 9, .5
+    nt.links.new(mp.outputs[0], nv.inputs['Vector'])
+    nm = nt.nodes.new('ShaderNodeMapRange')
+    nm.interpolation_type = 'SMOOTHSTEP'
+    nm.inputs['From Min'].default_value, nm.inputs['From Max'].default_value = .47, .72
+    nt.links.new(nv.outputs['Fac'], nm.inputs['Value'])
+    alt = nt.nodes.new('ShaderNodeMapRange')
+    alt.interpolation_type = 'SMOOTHERSTEP'
+    alt.inputs['From Min'].default_value, alt.inputs['From Max'].default_value = .42, .02
+    nt.links.new(sp.outputs['Z'], alt.inputs['Value'])
+    nf = nt.nodes.new('ShaderNodeMath')
+    nf.operation = 'MULTIPLY'
+    nt.links.new(nm.outputs[0], nf.inputs[0])
+    nt.links.new(alt.outputs[0], nf.inputs[1])
+    tom = nt.nodes.new('ShaderNodeMix')
+    tom.data_type = 'RGBA'
+    ct = [i for i in tom.inputs if i.type == 'RGBA']
+    ct[0].default_value, ct[1].default_value = (.045, .062, .095, 1), (.62, .24, .11, 1)
+    nt.links.new(gm.outputs[0], tom.inputs[0])
+    ju = nt.nodes.new('ShaderNodeMix')
+    ju.data_type, ju.blend_type = 'RGBA', 'ADD'
+    cj = [i for i in ju.inputs if i.type == 'RGBA']
+    if FUNDO != 'digital':
+        nt.links.new(nf.outputs[0], ju.inputs[0])
+    else:
+        ju.inputs[0].default_value = 0
+    nt.links.new([o for o in so.outputs if o.type == 'RGBA'][0], cj[0])
+    nt.links.new([o for o in tom.outputs if o.type == 'RGBA'][0], cj[1])
+    nt.links.new([o for o in ju.outputs if o.type == 'RGBA'][0], nt.nodes['Background'].inputs[0])
     nt.nodes['Background'].inputs[1].default_value = .42
     cam = bpy.data.cameras.new('camara')
     cam.sensor_fit = 'VERTICAL'
-    cam.angle_y = math.radians(30.5)
-    cam.clip_end = 3000
+    cam.angle_y = math.radians(42.7)
+    cam.clip_end = 9000
     ob = bpy.data.objects.new('camara', cam)
     s.collection.objects.link(ob)
     s.camera = ob
@@ -950,14 +1271,15 @@ def quadro(i, cam):
         for o in list(COL.objects):
             d = o.data
             bpy.data.objects.remove(o)
-            (bpy.data.lights if isinstance(d, bpy.types.Light) else bpy.data.meshes).remove(d)
+            if d.users == 0 or not d.use_fake_user:
+                (bpy.data.lights if isinstance(d, bpy.types.Light) else bpy.data.meshes).remove(d)
         bpy.data.collections.remove(COL)
     COL = bpy.data.collections.new('q')
     bpy.context.scene.collection.children.link(COL)
     t = i / (N - 1)
     nivel = t * .97 + .012 if t < .93 else 1
     edificio(nivel)
-    fundo(nivel)
+    fundo(nivel, t)
     if .085 < nivel < .93:
         estaleiro(nivel, t)
     elif nivel >= .93:
@@ -968,7 +1290,7 @@ def quadro(i, cam):
     alvo = Vector((7, 0, 0))
     cam.location = (alvo.x - math.sin(a) * d, alvo.y - math.cos(a) * d, 19)
     cam.rotation_euler = (math.pi / 2, 0, -a)
-    cam.data.shift_x, cam.data.shift_y = -.60, .085
+    cam.data.shift_x, cam.data.shift_y = -.53, .17
     s = bpy.context.scene
     s.cycles.seed = i
     s.render.filepath = os.path.join(PASTA, f'{i:03d}.png')

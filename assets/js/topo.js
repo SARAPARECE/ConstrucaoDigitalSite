@@ -1,72 +1,54 @@
 /* Topo da página inicial: o edifício passa de modelo digital a obra construída.
-   São imagens em sequência (assets/img/topo/00.webp, 01.webp, ...), geradas com
-   ferramentas/topo/cena.py. A posição do rato escolhe a imagem, nos dois sentidos. */
+   São dois vídeos em assets/video/, feitos com ferramentas/topo/:
+   - topo.mp4 (computador): a posição do rato escolhe o instante, nos dois sentidos;
+   - topo-telemovel.mp4: só a zona do edifício, ida e volta, em repetição.
+   Se o vídeo não carregar, fica a imagem fixa definida no CSS. */
 (() => {
   const palco = document.querySelector('[data-topo]');
   if (!palco) return;
   const hero = palco.closest('.hero');
-  const total = Number(palco.dataset.topo);
-  const pasta = palco.dataset.pasta;
   const calmo = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const tatil = matchMedia('(hover: none)').matches;
   const estreito = matchMedia('(max-width: 860px)');
+  const telemovel = matchMedia('(max-width: 600px)').matches;
+  if (telemovel && calmo) return;
+
   const INICIO = 0.6;
-  const EDIFICIO = 0.575; /* onde começa o edifício, da esquerda para a direita da imagem */
+  /* Tamanho da cena completa e onde começa, na horizontal, o recorte do telemóvel */
+  const CENA = { l: 1920, a: 872 };
+  const RECORTE = telemovel ? 920 : 0;
+
+  const video = document.createElement('video');
+  video.muted = true;
+  video.playsInline = true;
+  video.setAttribute('muted', '');
+  video.setAttribute('playsinline', '');
+  video.preload = 'auto';
+  video.loop = telemovel;
 
   const tela = document.createElement('canvas');
   const ctx = tela.getContext('2d');
-  const imagens = new Array(total);
-  const inicial = Math.round(INICIO * (total - 1)) / (total - 1);
-  let nivel = inicial, alvo = inicial, comando = false, ultimo = -1;
-  let visivel = true, pedido = 0, antes = 0, fase = 0, fimTitulo = 0;
-
-  /* ---------- Carregar: primeiro a inicial, depois de 8 em 8, 4 em 4... ---------- */
-  function ordem() {
-    const lista = [Math.round(INICIO * (total - 1)), 0, total - 1];
-    for (const salto of [8, 4, 2, 1]) for (let i = 0; i < total; i += salto) lista.push(i);
-    return [...new Set(lista)];
-  }
-  function carregar(i) {
-    const img = new Image();
-    img.src = `${pasta}${String(i).padStart(2, '0')}.webp`;
-    return img.decode().then(() => { imagens[i] = img; ultimo = -1; continuar(); }, () => {});
-  }
-  async function carregarTudo() {
-    const fila = ordem();
-    await carregar(fila.shift());
-    desenhar();
-    if (!imagens.some(Boolean)) return;
-    palco.append(tela);
-    hero.classList.add('topo-vivo');
-    const linha = async () => { while (fila.length) await carregar(fila.shift()); };
-    await Promise.all([linha(), linha(), linha(), linha()]);
-  }
+  let nivel = INICIO, alvo = INICIO, comando = false, pronto = false;
+  let visivel = true, pedido = 0, antes = 0, fase = Math.acos(1 - 2 * INICIO);
 
   /* ---------- Desenhar ---------- */
-  function vizinha(i, passo) {
-    for (let k = i; k >= 0 && k < total; k += passo) if (imagens[k]) return k;
-    return -1;
-  }
-  function pintar(img, opacidade) {
-    const L = tela.width, A = tela.height, l = img.naturalWidth, a = img.naturalHeight;
-    ctx.globalAlpha = opacidade;
+  function pintar() {
+    const L = tela.width, A = tela.height, { l, a } = CENA;
+    let escala, x, y;
     if (estreito.matches) {
-      /* Telemóvel: o edifício (à direita na imagem) fica por baixo do texto */
+      /* Ecrã estreito: o edifício (à direita na cena) fica por baixo do texto */
       const alto = parseFloat(getComputedStyle(hero).paddingBottom) * L / palco.clientWidth;
-      const escala = Math.max(alto / a, L / (l * 0.48));
-      ctx.drawImage(img, L / 2 - l * escala * 0.755, A - a * escala, l * escala, a * escala);
+      escala = Math.max(alto / (l * 0.37), L / l);
+      x = Math.max(L - l * escala, L / 2 - l * escala * 0.75);
+      y = A - a * escala;
     } else {
-      const escala = Math.max(L / l, A / a);
-      /* Se o título chegar ao edifício, a imagem desvia-se para a direita e a
-         primeira coluna, que só tem céu e chão, estica até à margem */
-      const x = Math.max(L - l * escala, fimTitulo * L / palco.clientWidth - l * escala * EDIFICIO);
-      const y = A - a * escala;
-      if (x > 0) ctx.drawImage(img, 0, 0, 2, a, 0, y, Math.ceil(x) + 1, a * escala);
-      ctx.drawImage(img, x, y, l * escala, a * escala);
+      escala = Math.max(L / l, A / a);
+      x = L - l * escala;
+      /* Em janelas muito largas e baixas, desce um pouco para não cortar o último piso */
+      y = A - a * escala + Math.min(L * 0.02, Math.max(0, L / 2.75 - A));
     }
-    ctx.globalAlpha = 1;
+    ctx.drawImage(video, x + RECORTE * escala, y, (l - RECORTE) * escala, a * escala);
   }
-  /* No telemóvel o cimo da imagem funde-se com o fundo do topo */
+  /* Em ecrã estreito, o cimo da imagem funde-se com o fundo do topo */
   function esbater() {
     const alto = parseFloat(getComputedStyle(hero).paddingBottom) * tela.width / palco.clientWidth;
     const y = tela.height - alto;
@@ -79,68 +61,105 @@
     ctx.globalCompositeOperation = 'source-over';
   }
   function desenhar() {
-    if (nivel === ultimo) return;
-    const pos = nivel * (total - 1);
-    let baixo = vizinha(Math.floor(pos), -1), cima = vizinha(Math.ceil(pos), 1);
-    if (baixo < 0) baixo = cima;
-    if (cima < 0) cima = baixo;
-    if (baixo < 0) return;
-    ultimo = nivel;
+    if (!pronto || video.readyState < 2) return;
     ctx.clearRect(0, 0, tela.width, tela.height);
-    pintar(imagens[baixo], 1);
-    if (cima !== baixo) pintar(imagens[cima], (pos - baixo) / (cima - baixo));
+    pintar();
     if (estreito.matches) esbater();
   }
   function medir() {
     const densidade = Math.min(devicePixelRatio || 1, 2);
     tela.width = Math.round(palco.clientWidth * densidade);
     tela.height = Math.round(palco.clientHeight * densidade);
-    const texto = document.createRange();
-    texto.selectNodeContents(hero.querySelector('.h1-brand'));
-    fimTitulo = texto.getBoundingClientRect().right - palco.getBoundingClientRect().left + 16;
-    ultimo = -1;
     desenhar();
   }
 
-  /* ---------- Rato e dedo ---------- */
-  /* Um pouco de folga nas pontas, para se chegar ao princípio e ao fim. Quando o
-     rato sai, o edifício fica como estava. */
+  /* ---------- Computador: o vídeo segue o rato ---------- */
+  /* Só se pede um instante novo quando o anterior já apareceu, para não encravar. */
+  function procurar() {
+    if (!pronto || video.seeking) return;
+    const t = nivel * (video.duration - 0.05);
+    if (Math.abs(t - video.currentTime) > 0.01) video.currentTime = t;
+  }
+  /* Folga nas pontas, para se chegar ao princípio e ao fim. Quando o rato sai do
+     topo, a obra segue sozinha. */
   function seguir(e) {
     const r = hero.getBoundingClientRect();
-    const x = Math.min(1, Math.max(0, ((e.clientX - r.left) / r.width - 0.1) / 0.8));
-    alvo = Math.round(x * (total - 1)) / (total - 1); /* parar numa imagem certa, sem sobreposição */
+    alvo = Math.min(1, Math.max(0, ((e.clientX - r.left) / r.width - 0.1) / 0.8));
     comando = true;
-    if (calmo) { nivel = alvo; desenhar(); } else continuar();
+    if (calmo) { nivel = alvo; procurar(); } else continuar();
   }
   function largar() {
     comando = false;
-    if (tatil) { fase = Math.acos(1 - 2 * nivel); continuar(); }
+    fase = Math.acos(1 - 2 * nivel);
+    continuar();
   }
-  hero.style.touchAction = 'pan-y';
-  hero.addEventListener('pointermove', seguir);
-  hero.addEventListener('pointerleave', largar);
-  hero.addEventListener('pointercancel', largar);
-
   function passo(agora) {
     pedido = 0;
     const dt = Math.min(0.05, (agora - antes) / 1000 || 0.016);
     antes = agora;
-    if (tatil && !comando) { fase += dt * 0.5; alvo = 0.5 - 0.5 * Math.cos(fase); }
+    if (!comando) { fase += dt * 0.35; alvo = 0.5 - 0.5 * Math.cos(fase); }
     nivel += (alvo - nivel) * (1 - Math.exp(-dt * 7));
     if (Math.abs(alvo - nivel) < 0.0005) nivel = alvo;
-    desenhar();
-    if (nivel !== alvo || (tatil && !comando)) continuar();
-  }
-  function continuar() {
-    if (!pedido && visivel && !document.hidden && !calmo) pedido = requestAnimationFrame(passo);
-    else if (calmo) desenhar();
+    procurar();
+    if (nivel !== alvo || !comando) continuar();
   }
 
-  fase = Math.acos(1 - 2 * INICIO);
+  /* ---------- Telemóvel: o vídeo corre em repetição ---------- */
+  function correr() {
+    pedido = 0;
+    desenhar();
+    continuar();
+  }
+
+  function continuar() {
+    const ativo = pronto && visivel && !document.hidden && !calmo;
+    if (telemovel) {
+      if (!ativo) video.pause();
+      else if (video.paused) video.play().catch(() => {});
+    }
+    if (ativo && !pedido) pedido = requestAnimationFrame(telemovel ? correr : passo);
+  }
+
+  /* ---------- Começar ---------- */
+  function abrir(origem) {
+    return new Promise((certo, erro) => {
+      video.onloadeddata = certo;
+      video.onerror = erro;
+      video.src = origem;
+      video.load();
+    });
+  }
+  /* Descarrega-se inteiro, para o rato poder saltar logo para qualquer instante */
+  async function descarregar(origem) {
+    const resposta = await fetch(origem);
+    if (!resposta.ok) throw new Error(resposta.status);
+    return URL.createObjectURL(await resposta.blob());
+  }
+  async function carregar() {
+    if (telemovel) await abrir(palco.dataset.videoTelemovel);
+    else await descarregar(palco.dataset.video).then(abrir).catch(() => abrir(palco.dataset.video));
+    if (telemovel) {
+      await video.play();
+    } else {
+      video.currentTime = INICIO * (video.duration - 0.05);
+      await new Promise((certo) => video.addEventListener('seeked', certo, { once: true }));
+      video.addEventListener('seeked', () => { desenhar(); if (comando) procurar(); });
+    }
+    pronto = true;
+    medir();
+    palco.append(tela);
+    hero.classList.add('topo-vivo');
+    continuar();
+  }
+
+  if (!telemovel) {
+    hero.addEventListener('pointermove', seguir);
+    hero.addEventListener('pointerleave', largar);
+    hero.addEventListener('pointercancel', largar);
+    hero.style.touchAction = 'pan-y';
+  }
   new IntersectionObserver((e) => { visivel = e[0].isIntersecting; continuar(); }).observe(hero);
   document.addEventListener('visibilitychange', continuar);
   new ResizeObserver(medir).observe(palco);
-  medir();
-  document.fonts.ready.then(medir);
-  carregarTudo();
+  carregar().catch(() => {});
 })();

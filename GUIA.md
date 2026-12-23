@@ -153,15 +153,17 @@ a mensagem a vermelho diz o ficheiro e a linha do erro.
 ## Obra interativa no topo da página inicial
 
 O topo mostra um edifício que passa de modelo digital a obra construída quando o
-rato vai da esquerda para a direita, e volta atrás no sentido contrário. Em ecrãs
-táteis constrói-se sozinho e também responde ao dedo.
+rato vai da esquerda para a direita, e volta atrás no sentido contrário. As gruas e os
+carros acompanham. Sem rato no topo, ou no telemóvel, a obra avança sozinha.
 
-São 36 imagens em `assets/img/topo/` (de `00.webp` a `35.webp`), que
-`assets/js/topo.js` troca conforme a posição do rato. O edifício é inventado e foi
-modelado para este site; a cena está em `ferramentas/topo/cena.py` (Blender, com
-`pip install bpy`). Para a alterar, mudar a cena, gerar as imagens de novo e
-convertê-las para WebP:
+São dois vídeos em `assets/video/`: `topo.mp4`, que `assets/js/topo.js` faz avançar e
+recuar com o rato, e `topo-telemovel.mp4`, que corre sozinho em repetição. Enquanto o
+vídeo carrega, vê-se a imagem `assets/img/topo/capa.webp`. O edifício é inventado e
+foi modelado para este site. Para o alterar, mudar a cena em `ferramentas/topo/cena.py`
+(Blender, com `pip install bpy`) e correr os três passos, nesta ordem:
 
 ```
-python cena.py pasta-de-saida 36 1440 28
+python ferramentas/topo/cena.py cenas 36 1920 24
+python ferramentas/topo/intermedias.py rife49_ensemble_True_scale_1_sim.onnx cenas imagens
+sh ferramentas/topo/video.sh imagens
 ```

@@ -87,6 +87,20 @@ window.CONTEUDO.site = {
     ]
   },
 
+  /* Inscrição na lista de emails (página inicial, antes do contacto).
+     Com "mailchimp" vazio, cada inscrição chega por email a geral@construcaodigital.com
+     e tem de ser acrescentada à lista à mão. Para entrarem sozinhas na lista, cola em
+     "mailchimp" o endereço que está em action="..." no formulário incorporado do
+     Mailchimp (começa por https:// e tem "list-manage.com/subscribe/post").
+     Os campos enviados são EMAIL e FNAME, os nomes que o Mailchimp usa por defeito. */
+  novidades: {
+    mailchimp: '',
+    consentimento:
+      'Quero receber por email novidades da Comunidade de Construção Digital. Posso cancelar em qualquer altura.',
+    privacidade: 'privacidade/',
+    obrigado: 'https://construcaodigital.com/inscricao/'
+  },
+
   /* Números da página inicial */
   numeros: [
     { valor: '2', contar: 2, legenda: 'Cursos de formação superior' },

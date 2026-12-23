@@ -119,6 +119,7 @@
       </div>
       <div class="container footer-bottom">
         <small>© <span id="year"></span> ${esc(site.nome)}</small>
+        <a href="${base}privacidade/">Privacidade</a>
         <a href="#topo">Voltar ao topo <i class="ico ico-up" aria-hidden="true"></i></a>
       </div>`;
   }
@@ -458,6 +459,43 @@
       </form>`;
   }
 
+  /* Inscrição na lista de emails: vai para o Mailchimp se estiver configurado,
+     senão chega por email através do mesmo serviço do formulário de contacto. */
+  function novidades() {
+    const config = site.novidades || {};
+    const geral = site.formulario || {};
+    const mailchimp = config.mailchimp || '';
+    const destino = mailchimp || geral.endpoint || '';
+    if (!destino) return '';
+
+    return `<form class="formulario formulario-novidades" action="${esc(destino)}" method="post">
+        ${
+          mailchimp
+            ? ''
+            : `<input type="hidden" name="_subject" value="Inscrição na lista de emails" />
+        <input type="hidden" name="_captcha" value="false" />
+        <input type="hidden" name="_template" value="table" />
+        <input type="hidden" name="_next" value="${esc(config.obrigado)}" />
+        <input type="text" name="_honey" style="display:none" tabindex="-1" autocomplete="off" />`
+        }
+        <div class="campo">
+          <label for="n-nome">Nome</label>
+          <input id="n-nome" name="${mailchimp ? 'FNAME' : 'nome'}" type="text" required autocomplete="name" />
+        </div>
+        <div class="campo">
+          <label for="n-email">Email</label>
+          <input id="n-email" name="${mailchimp ? 'EMAIL' : 'email'}" type="email" required autocomplete="email" />
+        </div>
+        <div class="campo campo-largo consentimento">
+          <label><input type="checkbox" name="consentimento" value="${esc(config.consentimento)}" required /> <span>${esc(config.consentimento)}</span></label>
+        </div>
+        <div class="campo campo-largo">
+          <button class="btn btn-primary btn-lg" type="submit">Inscrever-me <i class="ico ico-arrow" aria-hidden="true"></i></button>
+          <p class="novidades-privacidade"><a href="${esc(caminho(config.privacidade))}">Como tratamos os teus dados</a></p>
+        </div>
+      </form>`;
+  }
+
   /* ---------- Aplicar ---------- */
 
   const alvoCabecalho = document.querySelector('[data-componente="cabecalho"]');
@@ -469,6 +507,9 @@
   document.querySelectorAll('[data-componente="formulario"]').forEach((alvo) => {
     alvo.innerHTML = formulario(alvo.dataset.assunto, alvo.dataset.tipo);
   });
+
+  const alvoNovidades = document.querySelector('[data-componente="novidades"]');
+  if (alvoNovidades) alvoNovidades.innerHTML = novidades();
 
   document.querySelectorAll('[data-lista]').forEach((alvo) => {
     const chave = alvo.dataset.lista;

@@ -19,10 +19,12 @@ recursos/             índice de recursos
 trabalhos/            trabalhos de antigos alunos
 biblioteca/           biblioteca
 obrigado/             página de agradecimento do formulário
+inscricao/            página de agradecimento da inscrição na lista de emails
+privacidade/          como são tratados os dados dos formulários
 modelo-pagina/        modelo para criar uma página nova
 
 conteudo/             TODO O CONTEÚDO EDITÁVEL
-  site.js             menu, contactos, rodapé, números, formulário
+  site.js             menu, contactos, rodapé, números, formulário, lista de emails
   destaques.js        carrossel da página inicial
   cursos.js           cursos com página própria (programa, ficha, imagem)
   programas.js        licenciatura, mestrado e lista de especialização

@@ -258,7 +258,7 @@ if ('IntersectionObserver' in window) {
 })();
 
 /* Formulário de candidatura */
-document.querySelectorAll('.formulario').forEach(function (form) {
+document.querySelectorAll('.formulario:not(.formulario-novidades)').forEach(function (form) {
   const nota = form.querySelector('.form-nota');
   const endpoint = form.dataset.endpoint;
   const destino = form.dataset.destino;

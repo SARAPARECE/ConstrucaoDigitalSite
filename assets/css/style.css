@@ -2275,6 +2275,32 @@ p {
   display: block;
 }
 
+.texto-privacidade > * {
+  max-width: 760px;
+}
+
+.texto-privacidade h2 {
+  font-size: 1.25rem;
+  margin: 2rem 0 0.6rem;
+}
+
+.texto-privacidade h2:first-child {
+  margin-top: 0;
+}
+
+.formulario-novidades .btn {
+  align-self: flex-start;
+}
+
+.novidades-privacidade {
+  margin-top: 0.9rem;
+  font-size: 0.85rem;
+}
+
+.novidades-privacidade a {
+  color: var(--muted);
+}
+
 @media (max-width: 860px) {
   .percursos,
   .formulario {

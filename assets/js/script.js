@@ -264,6 +264,28 @@ if ('IntersectionObserver' in window) {
   restart();
 })();
 
+/* Cartões dos formadores: a biografia abre ao tocar no cartão ou com o botão. Com rato, abre ao passar por cima */
+document.querySelectorAll('.teacher').forEach((cartao) => {
+  const botao = cartao.querySelector('.teacher-abrir');
+  if (!botao) return;
+  const abrir = (sim) => {
+    cartao.classList.toggle('aberto', sim);
+    botao.setAttribute('aria-expanded', String(sim));
+  };
+  cartao.addEventListener('click', (evento) => {
+    if (evento.target.closest('a')) return;
+    const sim = !cartao.classList.contains('aberto');
+    document.querySelectorAll('.teacher.aberto .teacher-abrir').forEach((outro) => {
+      outro.setAttribute('aria-expanded', 'false');
+      outro.closest('.teacher').classList.remove('aberto');
+    });
+    abrir(sim);
+  });
+  cartao.addEventListener('keydown', (evento) => {
+    if (evento.key === 'Escape') abrir(false);
+  });
+});
+
 /* Faixas horizontais de cartões */
 (function () {
   document.querySelectorAll('.faixa').forEach((faixa) => {

@@ -18,9 +18,8 @@
     <header class="site-header" id="topo" data-componente="cabecalho"></header>
 
     <section class="hero" aria-labelledby="hero-title">
-      <div class="hero-modelo" aria-hidden="true"></div>
-    <div class="hero-grid" aria-hidden="true"></div>
-      <!-- Monograma grande, parte do fundo do topo -->
+      <!-- Edifício 3D (assets/js/topo3d.js). Sem WebGL fica a imagem assets/img/topo-digital.jpg -->
+      <div class="hero-modelo" data-topo3d aria-hidden="true"></div>
       <div class="container hero-content">
         <div class="hero-copy">
           <p class="eyebrow"><span class="dash">_</span> Formação · Comunidade · Inovação</p>
@@ -37,6 +36,13 @@
             <a class="btn btn-outline-light" href="recursos/">Recursos e comunidade</a>
           </div>
         </div>
+      </div>
+      <div class="container topo-cursor">
+        <label>
+          <span>Modelo digital</span>
+          <input type="range" min="0" max="100" value="62" aria-label="Passar o edifício de modelo digital a obra construída" />
+          <span>Obra construída</span>
+        </label>
       </div>
     </section>
 
@@ -195,5 +201,6 @@
     <script src="conteudo/parceiros.js"></script>
     <script src="assets/js/render.js"></script>
     <script src="assets/js/script.js"></script>
+    <script src="assets/js/topo3d.js" defer></script>
   </body>
 </html>

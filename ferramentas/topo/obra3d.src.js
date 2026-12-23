@@ -17,7 +17,7 @@ const palco = document.querySelector('[data-obra3d]');
 if (palco) {
   const comecar = () => iniciar(palco).catch((e) => { console.warn('Topo 3D:', e); });
   /* Preparar o 3D ocupa a máquina: espera que o título acabe de entrar */
-  const esperar = () => setTimeout(comecar, Math.max(0, 2600 - performance.now()));
+  const esperar = () => setTimeout(comecar, Math.max(0, 1900 - performance.now()));
   if (document.readyState === 'complete') esperar(); else addEventListener('load', esperar, { once: true });
 }
 

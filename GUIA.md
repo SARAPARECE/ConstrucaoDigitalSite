@@ -171,4 +171,5 @@ npm run compilar
 ```
 
 Para mudar as formas, editar `cena.py` ou `exportar.py` e correr
-`python exportar.py ../../assets/3d/obra.bin.gz 24` (precisa de `pip install bpy`).
+`python exportar.py cena.bin 24` (precisa de `pip install bpy`) e depois
+`python compactar.py cena.bin ../../assets/3d/obra.bin.gz`, que reduz o ficheiro a metade.

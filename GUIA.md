@@ -159,7 +159,8 @@ Ao passar o rato por um equipamento ou material aparece uma etiqueta.
 - **Mudar os textos das etiquetas:** `conteudo/obra3d.js`.
 - `assets/3d/obra.bin.gz` é o modelo e `assets/3d/ceu.webp` o céu (fotografia
   "Spruit Sunrise", de Poly Haven, licença CC0).
-- `assets/img/topo/capa.webp` aparece enquanto o 3D carrega e em browsers sem 3D.
+- `assets/img/topo/capa.webp` (e `capa-telemovel.webp`) aparece enquanto o 3D carrega e em browsers sem 3D. É o mesmo
+  enquadramento do 3D parado: se mudar a câmara, gerar as duas de novo.
 - `assets/js/obra3d.js` é gerado: não o editar à mão.
 
 O edifício é inventado e foi modelado para este site. Para mudar o que se move, a luz

@@ -16,9 +16,8 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 const palco = document.querySelector('[data-obra3d]');
 if (palco) {
   const comecar = () => iniciar(palco).catch((e) => { console.warn('Topo 3D:', e); });
-  /* Preparar o 3D ocupa a máquina: espera que o título acabe de entrar */
-  const esperar = () => setTimeout(comecar, Math.max(0, 1900 - performance.now()));
-  if (document.readyState === 'complete') esperar(); else addEventListener('load', esperar, { once: true });
+  /* Começa logo que a página aparecer: as entradas do texto e da imagem não dependem deste trabalho */
+  requestAnimationFrame(() => setTimeout(comecar, 60));
 }
 
 async function iniciar(palco) {
@@ -780,7 +779,7 @@ async function iniciar(palco) {
 
   /* ---------- Ciclo ---------- */
   const INICIO = 0.56;
-  let nivel = INICIO, alvo = INICIO, comando = false, visivel = true, pedido = 0, antes = 0, relogio = 4, quadro = 0, nitidez = 1;
+  let nivel = INICIO, alvo = INICIO, comando = false, visivel = true, pedido = 0, antes = 0, relogio = 4, quadro = 0, arranque = 0, nitidez = 1;
   let fase = Math.acos(1 - 2 * INICIO);
   let compositor, brilho;
   if (!direto) {
@@ -850,11 +849,15 @@ async function iniciar(palco) {
     pedido = 0;
     vigiar(agora - antes);
     const dt = Math.min(0.05, (agora - antes) / 1000 || 0.016);
-    antes = agora; relogio += dt;
+    antes = agora;
+    /* Arranca devagar, a partir da posição da imagem parada */
+    arranque = Math.min(1, arranque + dt / 1.8);
+    const ritmo = arranque * arranque * (3 - 2 * arranque);
+    relogio += dt * ritmo;
     if (preso) { comando = true; alvo = nivel; if (relogio > preso) { preso = 0; escolher(null); largar(); } }
-    if (!comando) { fase += dt * 0.22; alvo = 0.5 - 0.5 * Math.cos(fase); olhar.ax = Math.sin(relogio * 0.18) * 0.55; }
+    if (!comando) { fase += dt * 0.22 * ritmo; alvo = 0.5 - 0.5 * Math.cos(fase); olhar.ax = Math.sin(relogio * 0.18) * 0.55; }
     nivel += (alvo - nivel) * (1 - Math.exp(-dt * 5));
-    olhar.x += (olhar.ax - olhar.x) * (1 - Math.exp(-dt * 3));
+    olhar.x += (olhar.ax - olhar.x) * (1 - Math.exp(-dt * 3 * ritmo));
     olhar.y += (olhar.ay - olhar.y) * (1 - Math.exp(-dt * 3));
     mexer(relogio);
     render.shadowMap.autoUpdate = false;

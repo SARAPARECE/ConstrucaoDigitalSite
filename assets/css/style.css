@@ -535,7 +535,7 @@ p {
   overflow: hidden;
   display: flex;
   align-items: center;
-  min-height: clamp(540px, calc(100vh - 76px - 90px), 760px);
+  min-height: clamp(560px, calc(100vh - 76px - 90px), 760px);
   background:
     radial-gradient(900px 480px at 85% 10%, rgba(0, 167, 225, 0.22), transparent 60%),
     radial-gradient(700px 420px at 10% 100%, rgba(13, 40, 194, 0.35), transparent 60%),
@@ -666,7 +666,7 @@ p {
   .obra-pista {
     top: auto;
     right: 0;
-    bottom: 400px;
+    bottom: 450px;
     left: 0;
     width: max-content;
     margin: 0 auto;
@@ -748,6 +748,14 @@ p {
   }
 }
 
+/* Faixa branca com os números, logo abaixo do topo */
+.stats-band {
+  position: relative;
+  z-index: 2;
+  background: var(--bg, #fff);
+  padding: clamp(1.2rem, 2.6vw, 2rem) 0 clamp(1.4rem, 2.6vw, 2.2rem);
+}
+
 .stats {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -793,40 +801,6 @@ p {
   font-size: 0.9rem;
   color: var(--muted);
   font-weight: 500;
-}
-
-/* Números dentro da imagem do topo */
-.hero-numeros {
-  max-width: 560px;
-  margin-top: clamp(1.6rem, 3.4vh, 2.6rem);
-  grid-template-columns: 0.8fr 0.9fr 1.3fr;
-}
-
-.hero-numeros .stat,
-.hero-numeros .stat + .stat {
-  padding: 0 1.1rem;
-  border-left: 1px solid rgba(255, 255, 255, 0.2);
-}
-
-.hero-numeros .stat:first-child {
-  padding-left: 0;
-  border-left: 0;
-}
-
-.hero-numeros .stat strong {
-  font-size: clamp(2rem, 3vw, 2.7rem);
-  color: var(--hero-text);
-}
-
-.hero-numeros .stat strong::after {
-  height: 2px;
-  margin: 0.55rem 0 0.5rem;
-}
-
-.hero-numeros .stat span {
-  font-size: 0.8rem;
-  line-height: 1.35;
-  color: var(--hero-muted);
 }
 
 /* ---------- Secções ---------- */
@@ -2078,13 +2052,13 @@ p {
 @media (max-width: 860px) {
   .hero:not(.hero-sm) {
     align-items: flex-start;
-    padding-bottom: 430px;
+    padding-bottom: 480px;
   }
 }
 
 @media (min-width: 601px) and (max-width: 860px) {
   .hero:not(.hero-sm) {
-    padding-bottom: 490px;
+    padding-bottom: 560px;
   }
 }
 
@@ -3137,54 +3111,9 @@ p {
   }
 }
 
-@media (min-width: 601px) and (max-width: 860px) {
-  .hero-numeros {
-    grid-template-columns: 0.8fr 0.9fr 1.3fr;
-    gap: 0;
-  }
-
-  .hero-numeros .stat:nth-child(n + 2) {
-    grid-column: auto;
-    padding-left: 1.1rem;
-    border-left: 1px solid rgba(255, 255, 255, 0.2);
-  }
-}
-
 @media (min-width: 861px) and (max-width: 1040px) {
-  .hero:not(.hero-sm) .lead,
-  .hero-numeros {
+  .hero:not(.hero-sm) .lead {
     max-width: 400px;
-  }
-
-  .hero-numeros .stat,
-  .hero-numeros .stat + .stat {
-    padding: 0 0.7rem;
-  }
-
-  .hero-numeros .stat span {
-    font-size: 0.72rem;
-  }
-}
-
-/* Números do topo no telemóvel: três colunas estreitas */
-@media (max-width: 600px) {
-  .hero-numeros,
-  .hero-numeros .stat:nth-child(n) {
-    grid-column: auto;
-  }
-
-  .hero-numeros {
-    grid-template-columns: 0.85fr 1fr 1.25fr;
-    gap: 0;
-  }
-
-  .hero-numeros .stat:nth-child(n + 2) {
-    padding: 0 0 0 0.8rem;
-    border-left: 1px solid rgba(255, 255, 255, 0.2);
-  }
-
-  .hero-numeros .stat span {
-    font-size: 0.72rem;
   }
 }
 
@@ -3195,13 +3124,61 @@ p {
   transition-delay: calc(var(--ordem, 0) * 90ms);
 }
 
-.titulo-vivo {
-  clip-path: inset(0 100% -0.2em 0);
-  transition: clip-path 0.9s cubic-bezier(0.2, 0.7, 0.2, 1);
+/* Texto corrido: entra só com um ligeiro movimento */
+.reveal.entra-texto {
+  transform: translateY(18px);
 }
 
-.titulo-vivo.visible {
-  clip-path: inset(0 -1% -0.2em 0);
+.reveal.entra-lado {
+  transform: translateX(-30px);
+}
+
+.reveal.entra-texto.visible,
+.reveal.entra-lado.visible {
+  transform: none;
+}
+
+/* Topo: título, texto e botões entram em sequência ao abrir a página */
+@keyframes entrar {
+  from {
+    opacity: 0;
+    transform: translateY(26px);
+  }
+}
+
+.hero-copy > *,
+.hero-sm .container > * {
+  animation: entrar 0.8s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+}
+
+.hero-copy > :nth-child(2),
+.hero-sm .container > :nth-child(2) {
+  animation-delay: 0.1s;
+}
+
+.hero-copy > :nth-child(3),
+.hero-sm .container > :nth-child(3) {
+  animation-delay: 0.22s;
+}
+
+.hero-copy > :nth-child(n + 4),
+.hero-sm .container > :nth-child(n + 4) {
+  animation-delay: 0.34s;
+}
+
+/* O traço por baixo de cada número desenha-se quando a faixa aparece */
+.stat.reveal strong::after {
+  width: 0;
+  transition-delay: calc(0.35s + var(--ordem, 0) * 90ms);
+}
+
+.stat.reveal.visible strong::after {
+  width: 34px;
+}
+
+.stat.reveal.visible:hover strong::after {
+  width: 64px;
+  transition-delay: 0s;
 }
 
 @media (hover: hover) {
@@ -3215,11 +3192,16 @@ p {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .reveal {
+  .reveal.reveal {
     transform: none;
   }
 
-  .titulo-vivo {
-    clip-path: none;
+  .hero-copy > *,
+  .hero-sm .container > * {
+    animation: none;
+  }
+
+  .stat.reveal strong::after {
+    width: 34px;
   }
 }

@@ -4,9 +4,9 @@
    andaimes e fachada pronta, piso a piso. Sem rato, a obra avança sozinha.
    O modelo (assets/3d/obra.bin.gz) sai de ferramentas/topo/; ver GUIA.md. */
 import {
-  ACESFilmicToneMapping, Box3, BoxGeometry, CanvasTexture, Points, PointsMaterial, Raycaster,  HalfFloatType, SpotLight, Vector2, WebGLRenderTarget, BufferAttribute, BufferGeometry, Color, DirectionalLight, DoubleSide, Fog, Group, InstancedMesh,
+  ACESFilmicToneMapping, Box3, BoxGeometry, CanvasTexture, Points, PointsMaterial, Raycaster,  HalfFloatType, SpotLight, Vector2, WebGLRenderTarget, BufferAttribute, BufferGeometry, Color, DataTexture, DirectionalLight, DoubleSide, LinearMipmapLinearFilter, RepeatWrapping, Fog, Group, InstancedMesh,
   Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, PCFSoftShadowMap, PerspectiveCamera, Plane, PlaneGeometry,
-  PMREMGenerator, Quaternion, Euler, Scene, ShaderMaterial, SphereGeometry, BackSide, SRGBColorSpace, LinearFilter, TextureLoader, Vector3, WebGLRenderer
+  PMREMGenerator, Quaternion, Vector4, Euler, Scene, ShaderMaterial, SphereGeometry, BackSide, SRGBColorSpace, LinearFilter, TextureLoader, Vector3, WebGLRenderer
 } from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
@@ -14,7 +14,10 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 
 const palco = document.querySelector('[data-obra3d]');
-if (palco) iniciar(palco).catch((e) => { console.warn('Topo 3D:', e); });
+if (palco) {
+  const comecar = () => iniciar(palco).catch((e) => { console.warn('Topo 3D:', e); });
+  if (document.readyState === 'complete') comecar(); else addEventListener('load', comecar, { once: true });
+}
 
 async function iniciar(palco) {
   const hero = palco.closest('.hero');
@@ -22,7 +25,7 @@ async function iniciar(palco) {
   const estreito = matchMedia('(max-width: 860px)');
   const leve = matchMedia('(max-width: 860px), (pointer: coarse)').matches;
 
-  const render = new WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  const render = new WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
   render.localClippingEnabled = true;
   render.shadowMap.enabled = true;
   render.shadowMap.type = PCFSoftShadowMap;
@@ -89,7 +92,7 @@ async function iniciar(palco) {
 
   const sol = new DirectionalLight('#ffb27c', 4.6);
   sol.castShadow = true;
-  const MAPA = leve ? 2048 : 4096;
+  const MAPA = leve ? 1024 : 2048;
   sol.shadow.mapSize.set(MAPA, MAPA);
   Object.assign(sol.shadow.camera, { left: -78, right: 78, top: 66, bottom: -52, near: 10, far: 330 });
   sol.shadow.bias = -0.0004;
@@ -136,12 +139,33 @@ async function iniciar(palco) {
     vizinho0: M([.52, .46, .39], .85, 0, { janelas: [2.6, 3.1, .30] }), vizinho1: M([.38, .39, .41], .8, 0, { janelas: [3.4, 3.3, .38] }),
     vizinho2: M([.56, .42, .32], .85, 0, { janelas: [2.2, 3, .26] }), vizinho3: M([.22, .25, .29], .6, 0, { janelas: [1.7, 3.5, .45] })
   };
+  /* Textura de ruído que se repete: manchas no betão, na terra e no asfalto sem as calcular ponto a ponto */
+  const LADO = 256, ruido = new Uint8Array(LADO * LADO * 4);
+  {
+    let sem = 91;
+    const ale = () => (sem = (sem * 16807) % 2147483647) / 2147483647;
+    const soma = new Float32Array(LADO * LADO);
+    for (const [n, peso] of [[8, 0.5], [16, 0.27], [32, 0.15], [64, 0.08]]) {
+      const g = Float32Array.from({ length: n * n }, ale), passo = LADO / n;
+      for (let y = 0; y < LADO; y++) for (let x = 0; x < LADO; x++) {
+        const gx = Math.floor(x / passo), gy = Math.floor(y / passo);
+        let u = x / passo - gx, v = y / passo - gy;
+        u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v);
+        const a = g[gy * n + gx], b = g[gy * n + ((gx + 1) % n)], c = g[((gy + 1) % n) * n + gx], d = g[((gy + 1) % n) * n + ((gx + 1) % n)];
+        soma[y * LADO + x] += peso * (a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v);
+      }
+    }
+    soma.forEach((v, k) => { ruido[k * 4] = ruido[k * 4 + 1] = ruido[k * 4 + 2] = v * 255; ruido[k * 4 + 3] = 255; });
+  }
+  const texRuido = new DataTexture(ruido, LADO, LADO);
+  texRuido.wrapS = texRuido.wrapT = RepeatWrapping;
+  texRuido.magFilter = LinearFilter; texRuido.minFilter = LinearMipmapLinearFilter;
+  texRuido.generateMipmaps = true; texRuido.anisotropy = 4; texRuido.needsUpdate = true;
+  const uRuido = { value: texRuido };
   const RUIDO = `
+    uniform sampler2D tRuido;
     float ac(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
-    float ru(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);
-      return mix(mix(mix(ac(i),ac(i+vec3(1,0,0)),f.x),mix(ac(i+vec3(0,1,0)),ac(i+vec3(1,1,0)),f.x),f.y),
-                 mix(mix(ac(i+vec3(0,0,1)),ac(i+vec3(1,0,1)),f.x),mix(ac(i+vec3(0,1,1)),ac(i+vec3(1,1,1)),f.x),f.y),f.z);}
-    float fb(vec3 p){return ru(p)*.5+ru(p*2.1)*.27+ru(p*4.3)*.15+ru(p*9.1)*.08;}`;
+    float fb(vec3 p){return texture2D(tRuido,(p.xy+p.z*vec2(.73,.61))*.125).r;}`;
 
   function material(nome, corte = 'livre', fixo = true) {
     const r = RECEITAS[nome];
@@ -153,8 +177,10 @@ async function iniciar(palco) {
     const m = new MeshStandardMaterial({ color: new Color(...r.cor), roughness: r.rugosidade, metalness: r.metal, clippingPlanes: planos, clipShadows: true });
     if (r.dois) m.side = DoubleSide;
     if (r.vidro) { m.transparent = true; m.opacity = r.vidro; m.depthWrite = false; m.envMapIntensity = 1.5; }
-    const manchas = fixo ? r.manchas || 0 : 0;
+    const manchas = fixo ? r.manchas || 0 : 0, sala = fixo ? r.sala || 0 : 0;
+    const [passo, andar, acesas] = r.janelas || [1, 1, 0];
     m.onBeforeCompile = (s) => {
+      Object.assign(s.uniforms, { tRuido: uRuido, uM: { value: new Vector4(manchas, sala, r.vidro || 0, corte === 'obra' ? 0.62 : 0.34) }, uJ: { value: new Vector3(passo, andar, acesas) } });
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float ao;varying float vAo;varying vec3 vP,vN;')
         .replace('#include <begin_vertex>', `#include <begin_vertex>
           vAo=ao;vec4 q=vec4(position,1.);vec3 nq=normal;
@@ -163,31 +189,30 @@ async function iniciar(palco) {
           #endif
           vP=q.xyz;vN=nq;`);
       let cor = '', emite = '';
-      if (manchas) cor += `float k=fb(vP*vec3(.55,.55,.35));float k2=fb(vP*6.);diffuseColor.rgb*=1.+${manchas.toFixed(2)}*2.*(k-.5+(k2-.5)*.6);`;
-      if (r.sala) emite = `{vec3 c3=floor(vec3((vP.x+16.8)/5.6,(vP.y+11.2)/5.6,vP.z/3.7+.04));float on=step(${corte === 'obra' ? '.62' : '.34'},ac(c3+.37));
-        float quente=ac(c3+5.1);totalEmissiveRadiance+=diffuseColor.rgb*on*mix(vec3(1.,.50,.18),vec3(1.,.76,.50),quente)*${r.sala.toFixed(2)}*vAo*step(3.,vP.z+3.);}`;
+      if (manchas) cor += `float k=fb(vP*vec3(.55,.55,.35));float k2=fb(vP*6.);diffuseColor.rgb*=1.+uM.x*2.*(k-.5+(k2-.5)*.6);`;
+      if (sala) emite = `{vec3 c3=floor(vec3((vP.x+16.8)/5.6,(vP.y+11.2)/5.6,vP.z/3.7+.04));float on=step(uM.w,ac(c3+.37));
+        float quente=ac(c3+5.1);totalEmissiveRadiance+=diffuseColor.rgb*on*mix(vec3(1.,.50,.18),vec3(1.,.76,.50),quente)*uM.y*vAo*step(3.,vP.z+3.);}`;
       if (r.janelas) {
-        const [passo, andar, acesas] = r.janelas.map((v) => v.toFixed(2));
-        cor += `vec3 an=abs(normalize(vN));float h=an.x>.5?vP.y:vP.x;vec2 c=vec2(h/${passo},vP.z/${andar});vec2 f=abs(fract(c)-vec2(.5,.52));
+        cor += `vec3 an=abs(normalize(vN));float h=an.x>.5?vP.y:vP.x;vec2 c=vec2(h/uJ.x,vP.z/uJ.y);vec2 f=abs(fract(c)-vec2(.5,.52));
           vec2 w=fwidth(c)*.75;float ja=(1.-smoothstep(.33-w.x,.33+w.x,f.x))*(1.-smoothstep(.27-w.y,.27+w.y,f.y))*step(an.z,.5);
           float al=ac(vec3(floor(c),floor(vN.x*3.)+vP.x*0.));
           diffuseColor.rgb=mix(diffuseColor.rgb*(.9+.2*fb(vP*.4)),vec3(.03,.04,.05)+.05*al,ja);`;
       }
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying float vAo;varying vec3 vP,vN;${RUIDO}`)
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying float vAo;varying vec3 vP,vN;uniform vec4 uM;uniform vec3 uJ;${RUIDO}`)
         .replace('#include <color_fragment>', `#include <color_fragment>\n${r.janelas ? 'float jaG=0.,alG=0.;' : ''}{${cor}${r.janelas ? 'jaG=ja;alG=al;' : ''}}`)
         .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${r.janelas ? 'roughnessFactor=mix(roughnessFactor,.08,jaG);' : ''}`)
-        .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${r.janelas ? `totalEmissiveRadiance+=jaG*step(1.-${r.janelas[2].toFixed(2)},alG)*mix(vec3(1.,.42,.13),vec3(1.,.74,.42),fract(alG*37.))*(.7+2.2*fract(alG*91.)*fract(alG*91.));` : emite}`)
+        .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${r.janelas ? `totalEmissiveRadiance+=jaG*step(1.-uJ.z,alG)*mix(vec3(1.,.42,.13),vec3(1.,.74,.42),fract(alG*37.))*(.7+2.2*fract(alG*91.)*fract(alG*91.));` : emite}`)
         .replace('#include <aomap_fragment>', `float oc=mix(.06,1.,vAo);reflectedLight.indirectDiffuse*=oc;
           reflectedLight.indirectSpecular*=mix(1.,oc,.8);reflectedLight.directDiffuse*=mix(.7,1.,vAo);`);
       if (r.vidro) {
         s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `
           float fr=pow(1.-saturate(abs(dot(normalize(normal),normalize(vViewPosition)))),4.);
-          diffuseColor.a=clamp(mix(${r.vidro.toFixed(2)},.96,fr)+dot(reflectedLight.indirectSpecular,vec3(.25)),0.,1.);
+          diffuseColor.a=clamp(mix(uM.z,.96,fr)+dot(reflectedLight.indirectSpecular,vec3(.25)),0.,1.);
           outgoingLight-=reflectedLight.directSpecular*.93;
           #include <opaque_fragment>`);
       }
     };
-    m.customProgramCacheKey = () => `${nome}-${fixo}-${corte === 'obra'}`;
+    m.customProgramCacheKey = () => `obra-${!!manchas}-${!!sala}-${!!r.janelas}-${!!r.vidro}`;
     return m;
   }
   const guardados = new Map();
@@ -205,17 +230,20 @@ async function iniciar(palco) {
     feitas.set(p.off, g);
     let o = base + p.off;
     /* Os números vêm às fatias, um byte de cada vez, como diferença para o anterior */
-    const ler = (n, bytes, saida, passo, desvio, f = (v) => v) => {
+    const ler = (n, bytes, saida, passo, desvio, escala = 1, soma = 0) => {
+      const mascara = bytes === 1 ? 255 : bytes === 2 ? 65535 : -1;
       let v = 0;
       for (let i = 0; i < n; i++) {
-        for (let k = 0, pot = 1; k < bytes; k++, pot *= 256) v += octetos[o + k * n + i] * pot;
-        v %= 256 ** bytes;
-        saida[i * passo + desvio] = f(v);
+        let d = octetos[o + i];
+        if (bytes > 1) d |= octetos[o + n + i] << 8;
+        if (bytes > 2) d |= (octetos[o + 2 * n + i] << 16) | (octetos[o + 3 * n + i] << 24);
+        v = (v + d) & mascara;
+        saida[i * passo + desvio] = v * escala + soma;
       }
       o += n * bytes;
     };
     const pos = new Float32Array(p.n * 3), nor = new Int8Array(p.n * 4), ao = new Uint8Array(p.n);
-    for (let k = 0; k < 3; k++) ler(p.n, 2, pos, 3, k, (v) => p.lo[k] + (v / 65535) * p.d[k]);
+    for (let k = 0; k < 3; k++) ler(p.n, 2, pos, 3, k, p.d[k] / 65535, p.lo[k]);
     for (let k = 0; k < 3; k++) ler(p.n, 1, nor, 4, k);
     ler(p.n, 1, ao, 1, 0);
     const ind = p.i32 ? new Uint32Array(p.t) : new Uint16Array(p.t);
@@ -258,7 +286,7 @@ async function iniciar(palco) {
   }
   /* A mesma peça muitas vezes: árvores, carros, gruas ao longe */
   const _m = new Matrix4(), _q = new Quaternion(), _e = new Euler(0, 0, 0, 'ZYX'), _v = new Vector3(), _s = new Vector3();
-  function repetir(peca, n, corte, sombra) {
+  function repetir(peca, n, corte, sombra, folhas = 1) {
     const malhas = [];
     const percorrer = (no, pai) => {
       const t = pai.clone();
@@ -268,6 +296,7 @@ async function iniciar(palco) {
       }
       for (const p of no.m) {
         const m = preparar(new InstancedMesh(geometria(p).clone().applyMatrix4(t), materialDe(p.mat, corte, false), n), p.mat, sombra);
+        if (p.mat === 'folha' && folhas < 1) m.geometry.setDrawRange(0, Math.floor((p.t * folhas) / 6) * 6);
         m.frustumCulled = false;
         malhas.push(m); mundo.add(m);
       }
@@ -284,7 +313,7 @@ async function iniciar(palco) {
   const acaso = () => (semente = (semente * 16807) % 2147483647) / 2147483647;
   for (let t = 0; t < 3; t++) {
     const lista = indice.arvores.filter((_, i) => i % 3 === t);
-    const por = repetir(pecas[`arvore${t}`], lista.length, 'livre', false);
+    const por = repetir(pecas[`arvore${t}`], lista.length, 'livre', false, 0.5);
     lista.forEach(([x, y], i) => por(i, x, y, 0, acaso() * 6.28, 1 + acaso() * 0.5));
     const novas = indice.jardim.filter((_, i) => i % 3 === t);
     const plantar = repetir(pecas[`arvore${t}`], novas.length, 'jardim', true);
@@ -368,7 +397,7 @@ async function iniciar(palco) {
   const [px0, px1, py0, py1] = indice.poco;
   const chao = new MeshStandardMaterial({ color: '#ffffff', roughness: 0.9 });
   chao.onBeforeCompile = (s) => {
-    s.uniforms.uFim = uChao.fim; s.uniforms.uDig = uChao.digital; s.uniforms.uAb = uChao.aberto;
+    s.uniforms.tRuido = uRuido; s.uniforms.uFim = uChao.fim; s.uniforms.uDig = uChao.digital; s.uniforms.uAb = uChao.aberto;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvP=position;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vP;uniform float uFim,uDig,uAb;${RUIDO}
       float risca(float x,float w){float f=fwidth(x);return 1.-smoothstep(w,w+f*1.5,abs(x));}`)
@@ -403,15 +432,16 @@ async function iniciar(palco) {
   mundo.add(terreno);
 
   /* ---------- Câmara ---------- */
+  let margem = 0, largura = 1, altoPalco = 1;   /* medidos só quando a janela muda */
   const camara = new PerspectiveCamera(42.7, 2, 2, 1400);
   const olhar = { x: 0, y: 0, ax: 0, ay: 0 };
   function apontar() {
-    const l = palco.clientWidth, a = palco.clientHeight;
+    const l = largura, a = altoPalco;
     const giroV = (36 + olhar.x * 26) * Math.PI / 180;
     const dist = 120, z = 19 - olhar.y * 9;
     let dx = 0.53, dy = 0.165 - ((z - 19) / dist) * 1.279, abre = 42.7;   /* a base do edifício não sai do sítio */
     if (estreito.matches) {
-      const alto = parseFloat(getComputedStyle(hero).paddingBottom) / a;   /* o edifício fica por baixo do texto */
+      const alto = margem / a;   /* o edifício fica por baixo do texto */
       abre = 2 * Math.atan(Math.tan(21.35 * Math.PI / 180) / Math.max(alto, 0.3)) * 180 / Math.PI;
       dx = 0; dy = 0.5 - alto * 0.33;
     }
@@ -675,7 +705,7 @@ async function iniciar(palco) {
     if (a.nome === 'grua' && a.o === lanca) saida.set(1.4, -1.2, 0);
     if (a.zs) saida.z = (a.b.min.z + a.b.max.z) / 2;
     saida.applyMatrix4(a.o.matrixWorld).project(camara);
-    saida.x = (saida.x * 0.5 + 0.5) * palco.clientWidth; saida.y = (0.5 - saida.y * 0.5) * palco.clientHeight;
+    saida.x = (saida.x * 0.5 + 0.5) * largura; saida.y = (0.5 - saida.y * 0.5) * altoPalco;
     return saida;
   }
   /* Um ponto atrás do edifício não se mostra */
@@ -689,7 +719,7 @@ async function iniciar(palco) {
     rLocal.copy(raio.ray).applyMatrix4(_inv.copy(mundo.matrixWorld).invert());
     return partes.some((q) => q.nome !== 'andaime' && existe(q) && rLocal.intersectBox(q.b, _c) && _c.applyMatrix4(mundo.matrixWorld).distanceTo(camara.position) < longe);
   }
-  let escolhido = null, preso = 0;
+  let escolhido = null, preso = 0, tamFicha = [290, 150];
   function escolher(a) {
     if (a === escolhido) return;
     const mudou = a?.nome !== escolhido?.nome;
@@ -701,11 +731,12 @@ async function iniciar(palco) {
       const { tipo, titulo, texto } = etiquetas[a.nome];
       const [k, h, p] = ficha.children;
       k.textContent = tipo; h.textContent = titulo; p.textContent = texto;
+      tamFicha = [ficha.offsetWidth, ficha.offsetHeight];
     }
   }
   function anotar() {
-    const l = palco.clientWidth, h = palco.clientHeight, baixo = estreito.matches;
-    const livreY = baixo ? h - parseFloat(getComputedStyle(hero).paddingBottom) : 0;
+    const l = largura, h = altoPalco, baixo = estreito.matches;
+    const livreY = baixo ? h - margem : 0;
     for (const { a, e } of pontos) {
       const { x, y, z } = noEcra(a, _t);
       const ver = existe(a) && !tapado(a) && a !== escolhido && z < 1 && x > (baixo ? 12 : l * 0.5) && x < l - 12 && y > livreY + 10 && y < h - 30;
@@ -723,7 +754,7 @@ async function iniciar(palco) {
       esq = Math.min(esq, (_p.x * 0.5 + 0.5) * l); dir = Math.max(dir, (_p.x * 0.5 + 0.5) * l);
     }
     const { y } = noEcra(escolhido, _t);
-    const fl = ficha.offsetWidth, fa = ficha.offsetHeight;
+    const [fl, fa] = tamFicha;
     let fx = esq - fl - 22;                                  /* de preferência à esquerda do elemento */
     if (baixo) fx = (l - fl) / 2;
     else if (fx < l * 0.42) fx = Math.min(dir + 22, l - fl - 16);
@@ -738,7 +769,8 @@ async function iniciar(palco) {
   let fase = Math.acos(1 - 2 * INICIO);
   const compositor = new EffectComposer(render, new WebGLRenderTarget(4, 4, { type: HalfFloatType, samples: leve ? 2 : 4 }));
   compositor.addPass(new RenderPass(cena, camara));
-  compositor.addPass(new UnrealBloomPass(new Vector2(4, 4), 0.28, 0.55, 1.1));
+  const brilho = new UnrealBloomPass(new Vector2(4, 4), 0.28, 0.55, 1.1);
+  compositor.addPass(brilho);
   compositor.addPass(new OutputPass());
   function desenhar() {
     pousar(nivel); apontar();
@@ -747,22 +779,30 @@ async function iniciar(palco) {
     compositor.render();
   }
   function medir() {
-    render.setPixelRatio(Math.min(devicePixelRatio || 1, leve ? 1.5 : 1.75) * nitidez);
-    render.setSize(palco.clientWidth, palco.clientHeight, false);
+    margem = parseFloat(getComputedStyle(hero).paddingBottom);
+    largura = palco.clientWidth; altoPalco = palco.clientHeight;
+    const densidade = Math.min(devicePixelRatio || 1, 1.5) * nitidez;
+    render.setPixelRatio(densidade);
+    render.setSize(largura, altoPalco, false);
     compositor.setPixelRatio(render.getPixelRatio());
-    compositor.setSize(palco.clientWidth, palco.clientHeight);
+    compositor.setSize(largura, altoPalco);
+    brilho.setSize((largura * densidade) / 2, (altoPalco * densidade) / 2);
     desenhar();
   }
-  /* Se a máquina não acompanha, baixa a resolução e depois as sombras */
-  let lentos = 0, contados = 0, sombraCada = leve ? 2 : 1;
+  /* Se a máquina não acompanha, a qualidade baixa sozinha, por degraus */
+  const DEGRAUS = [{ n: 1 }, { n: 0.8 }, { n: 0.8, semBrilho: true }, { n: 0.62, semBrilho: true, sombra: 12 }, { n: 0.5, semBrilho: true, sombra: 60 }];
+  let degrau = 0, lentos = 0, contados = 0, sombraCada = 3;
   function vigiar(ms) {
-    if (ms > 400) return;
+    if (ms > 1000) return;   /* a página esteve parada */
     contados++; lentos += ms;
-    if (contados < 45) return;
-    if (lentos / contados > 27) {
-      if (nitidez > 0.55) { nitidez -= 0.2; medir(); } else sombraCada = 6;
-    }
+    if (contados < 24 && lentos < 1200) return;
+    const media = lentos / contados;
     contados = lentos = 0;
+    if (media < 24 || degrau === DEGRAUS.length - 1) return;
+    degrau = Math.min(DEGRAUS.length - 1, degrau + (media > 60 ? 2 : 1));
+    const d = DEGRAUS[degrau];
+    nitidez = d.n; brilho.enabled = !d.semBrilho; sombraCada = d.sombra || 3;
+    medir();
   }
   function passo(agora) {
     pedido = 0;
@@ -791,7 +831,7 @@ async function iniciar(palco) {
   hero.addEventListener('pointermove', (e) => {
     const [x, y] = posicao(e);
     if (e.pointerType === 'mouse') {
-      escolher(e.target.closest('a, button, h1, p, .hero-numeros') ? null : apanhar(x, y, 0.4));
+      escolher(e.target.closest('a, button, h1, p') ? null : apanhar(x, y, 0.4));
       comando = true;
       /* Com um elemento escolhido a vista fica quieta, para se poder ler */
       if (escolhido && !escolhido.zs) { alvo = nivel; olhar.ax = olhar.x; olhar.ay = olhar.y; return; }
@@ -818,11 +858,13 @@ async function iniciar(palco) {
 
   mexer(relogio);
   medir();
+  await render.compileAsync(cena, camara).catch(() => {});
   palco.append(render.domElement);
   hero.classList.add('topo-vivo');
   new ResizeObserver(medir).observe(palco);
   /* Para os testes: desenha um instante certo */
   palco.instante = (u, ox = 0, oy = 0, t = 4) => { nivel = u; olhar.x = ox; olhar.y = oy; mexer(t); render.shadowMap.needsUpdate = true; desenhar(); return render.info.render; };
+  palco.estado = () => ({ degrau, programas: render.info.programs.length });
   palco.apanhar = (x, y) => { const a = apanhar(x, y, 0.4); escolher(a); desenhar(); return a?.nome; };
   palco.pontos = () => alvos.filter(existe).map((a) => { const { x, y } = noEcra(a, _t); return [a.nome, Math.round(x), Math.round(y)]; });
   continuar();

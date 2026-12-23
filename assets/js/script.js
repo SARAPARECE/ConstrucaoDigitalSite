@@ -66,7 +66,17 @@ if ('IntersectionObserver' in window && menuLinks.length) {
 }
 
 /* Animação de entrada */
-document.querySelectorAll('main h2').forEach((h) => h.classList.add('reveal', 'titulo-vivo'));
+document.querySelectorAll('main h2').forEach((h) => h.classList.add('reveal', 'entra-lado'));
+/* Textos, caixas e listas que não vêm já marcados com .reveal */
+document
+  .querySelectorAll(
+    'main .section-head > p, main .section-intro, main .prose > *, main .container > p, main .container > ul, main .container > .carousel, main form, main .faixa, main figure, main table, main details, main .btn, .stat, .site-footer .container > *'
+  )
+  .forEach((el) => {
+    if (el.classList.contains('reveal') || el.parentElement.closest('.reveal, .carousel')) return;
+    el.classList.add('reveal');
+    if (el.matches('p, ul, .btn')) el.classList.add('entra-texto');
+  });
 const revealElements = document.querySelectorAll('.reveal');
 /* Dentro de cada grupo, entram um a seguir ao outro */
 revealElements.forEach((el) => {
@@ -90,22 +100,32 @@ if ('IntersectionObserver' in window) {
   revealElements.forEach((el) => el.classList.add('visible'));
 }
 
-/* Números do topo: contam até ao valor quando aparecem */
+/* Números: contam até ao valor quando a faixa aparece */
 (function () {
-  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  document.querySelectorAll('[data-count]').forEach((el) => {
+  if (!('IntersectionObserver' in window) || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const contar = (el) => {
     const fim = Number(el.dataset.count);
-    const final = el.textContent;
-    const duracao = 1600;
+    const final = el.dataset.final;
     let inicio = null;
-    el.textContent = `0${el.dataset.suffix || ''}`;
-    const contar = (agora) => {
+    const passo = (agora) => {
       if (inicio === null) inicio = agora;
-      const u = Math.min(1, (agora - inicio) / duracao);
+      const u = Math.min(1, (agora - inicio) / 1600);
       el.textContent = u < 1 ? `${Math.round(fim * (1 - (1 - u) ** 3))}${el.dataset.suffix || ''}` : final;
-      if (u < 1) requestAnimationFrame(contar);
+      if (u < 1) requestAnimationFrame(passo);
     };
-    setTimeout(() => requestAnimationFrame(contar), 350);
+    requestAnimationFrame(passo);
+  };
+  const vista = new IntersectionObserver((entradas) => {
+    entradas.forEach((e) => {
+      if (!e.isIntersecting) return;
+      vista.unobserve(e.target);
+      contar(e.target);
+    });
+  }, { threshold: 0.4 });
+  document.querySelectorAll('[data-count]').forEach((el) => {
+    el.dataset.final = el.textContent;
+    el.textContent = `0${el.dataset.suffix || ''}`;
+    vista.observe(el);
   });
 })();
 

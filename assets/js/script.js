@@ -281,11 +281,12 @@ document.querySelectorAll('.formulario:not(.formulario-novidades)').forEach(func
   escolher(campoCurso, cursoPedido);
   escolher(campoPercurso, percursoPedido);
 
-  /* Com o FormSubmit, envia sem sair do site. Se o serviço não responder ou
+  /* Com o Web3Forms ou o FormSubmit, envia sem sair do site. Se o serviço não responder ou
      recusar, abre o programa de email já preenchido, para a mensagem não se perder.
      Sem endpoint configurado, abre logo o programa de email. */
   const formsubmit = endpoint && endpoint.indexOf('https://formsubmit.co/') === 0;
-  if (endpoint && !formsubmit) return;
+  const web3forms = endpoint === 'https://api.web3forms.com/submit';
+  if (endpoint && !formsubmit && !web3forms) return;
 
   const botao = form.querySelector('button[type="submit"]');
 
@@ -294,7 +295,7 @@ document.querySelectorAll('.formulario:not(.formulario-novidades)').forEach(func
     if (!form.reportValidity() || (botao && botao.disabled)) return;
 
     const dados = new FormData(form);
-    if (!formsubmit) {
+    if (!endpoint) {
       abrirEmail(dados);
       return;
     }
@@ -314,7 +315,7 @@ document.querySelectorAll('.formulario:not(.formulario-novidades)').forEach(func
       .then((resposta) => resposta.json())
       .then((resultado) => {
         if (String(resultado.success) !== 'true') throw new Error(resultado.message);
-        window.location.href = dados.get('_next');
+        window.location.href = dados.get('_next') || 'https://construcaodigital.com/obrigado/';
       })
       .catch(() => {
         abrirEmail(dados);

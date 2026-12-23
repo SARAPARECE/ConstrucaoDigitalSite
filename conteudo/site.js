@@ -80,6 +80,8 @@ window.CONTEUDO.site = {
        link uma vez. Deixando "endpoint" vazio, volta a abrir o email do visitante. */
     destino: 'geral@construcaodigital.com',
     endpoint: 'https://formsubmit.co/geral@construcaodigital.com',
+    /* Chave do Web3Forms (pode ser pública). Quando preenchida, substitui o FormSubmit. */
+    chaveWeb3forms: '',
     cursos: [
       'Modelação BIM: Revit',
       'Modelação BIM: Archicad',

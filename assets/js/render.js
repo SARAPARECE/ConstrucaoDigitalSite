@@ -398,7 +398,8 @@
   }
 
   function formulario(assunto, tipo) {
-    const config = site.formulario || {};
+    const config = { ...site.formulario };
+    if (config.chaveWeb3forms) config.endpoint = 'https://api.web3forms.com/submit';
     const pref = tipo === 'contacto' ? 'c' : 'f';
     const opcoes = (config.cursos || [])
       .map((c) => `<option value="${esc(c)}">${esc(c)}</option>`)
@@ -412,6 +413,14 @@
         <input type="hidden" name="_template" value="table" />
         <input type="hidden" name="_next" value="${esc(config.obrigado || 'https://construcaodigital.com/obrigado/')}" />
         <input type="text" name="_honey" style="display:none" tabindex="-1" autocomplete="off" />`
+            : ''
+        }
+        ${
+          config.chaveWeb3forms
+            ? `<input type="hidden" name="access_key" value="${esc(config.chaveWeb3forms)}" />
+        <input type="hidden" name="from_name" value="Site Construção Digital" />
+        <input type="hidden" name="subject" value="${esc(assunto || 'Contacto pelo site')}" />
+        <input type="checkbox" name="botcheck" style="display:none" tabindex="-1" autocomplete="off" />`
             : ''
         }
         <div class="campo">

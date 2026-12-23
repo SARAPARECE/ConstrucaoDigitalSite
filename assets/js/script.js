@@ -281,14 +281,61 @@ document.querySelectorAll('.formulario:not(.formulario-novidades)').forEach(func
   escolher(campoCurso, cursoPedido);
   escolher(campoPercurso, percursoPedido);
 
-  /* Sem endpoint configurado, abre o programa de email já preenchido. */
-  if (endpoint) return;
+  /* Com o FormSubmit, envia sem sair do site. Se o serviço não responder ou
+     recusar, abre o programa de email já preenchido, para a mensagem não se perder.
+     Sem endpoint configurado, abre logo o programa de email. */
+  const formsubmit = endpoint && endpoint.indexOf('https://formsubmit.co/') === 0;
+  if (endpoint && !formsubmit) return;
+
+  const botao = form.querySelector('button[type="submit"]');
 
   form.addEventListener('submit', (evento) => {
     evento.preventDefault();
-    if (!form.reportValidity()) return;
+    if (!form.reportValidity() || (botao && botao.disabled)) return;
 
     const dados = new FormData(form);
+    if (!formsubmit) {
+      abrirEmail(dados);
+      return;
+    }
+
+    if (botao) botao.disabled = true;
+    avisar('A enviar...');
+
+    const cancelar = new AbortController();
+    const limite = setTimeout(() => cancelar.abort(), 15000);
+
+    fetch(endpoint.replace('formsubmit.co/', 'formsubmit.co/ajax/'), {
+      method: 'POST',
+      headers: { Accept: 'application/json' },
+      body: dados,
+      signal: cancelar.signal
+    })
+      .then((resposta) => resposta.json())
+      .then((resultado) => {
+        if (String(resultado.success) !== 'true') throw new Error(resultado.message);
+        window.location.href = dados.get('_next');
+      })
+      .catch(() => {
+        abrirEmail(dados);
+        avisar(
+          'Não conseguimos enviar por aqui. Abrimos o teu programa de email com a mensagem escrita; ' +
+            'se não abrir, escreve para ' + destino + '.'
+        );
+      })
+      .finally(() => {
+        clearTimeout(limite);
+        if (botao) botao.disabled = false;
+      });
+  });
+
+  function avisar(texto) {
+    if (!nota) return;
+    nota.textContent = texto;
+    nota.classList.add('visivel');
+  }
+
+  function abrirEmail(dados) {
     const assunto = dados.get('assunto') || dados.get('_subject') || 'Contacto pelo site';
     const linhas = [
       'Nome: ' + (dados.get('nome') || ''),
@@ -309,69 +356,8 @@ document.querySelectorAll('.formulario:not(.formulario-novidades)').forEach(func
 
     window.location.href = url;
 
-    if (nota) {
-      nota.textContent =
-        'Abrimos o teu programa de email com a mensagem escrita. Falta só carregares em enviar.';
-      nota.classList.add('visivel');
-    }
-  });
-});
-
-/* Inscrição na lista: envia para o Mailchimp sem sair do site e mostra a nossa
-   página de confirmação. Se o Mailchimp não responder ou pedir uma verificação,
-   segue o envio normal, para a página dele. */
-document.querySelectorAll('.formulario-novidades[data-obrigado]').forEach(function (form) {
-  const nota = form.querySelector('.form-nota');
-  const botao = form.querySelector('button[type="submit"]');
-
-  function avisar(texto) {
-    nota.textContent = texto;
-    nota.classList.add('visivel');
+    avisar('Abrimos o teu programa de email com a mensagem escrita. Falta só carregares em enviar.');
   }
-
-  form.addEventListener('submit', (evento) => {
-    evento.preventDefault();
-    if (botao.disabled) return;
-    botao.disabled = true;
-    nota.classList.remove('visivel');
-
-    const resposta = 'inscricaoMailchimp' + Date.now();
-    const pedido = document.createElement('script');
-    let terminado = false;
-
-    function fechar() {
-      if (terminado) return false;
-      terminado = true;
-      clearTimeout(limite);
-      pedido.remove();
-      botao.disabled = false;
-      return true;
-    }
-
-    function envioNormal() {
-      if (fechar()) form.submit();
-    }
-
-    const limite = setTimeout(envioNormal, 10000);
-
-    window[resposta] = (dados) => {
-      const mensagem = String((dados && dados.msg) || '');
-      if (dados && dados.result === 'success') {
-        if (fechar()) window.location.href = form.dataset.obrigado;
-      } else if (/already subscribed|já (está|se encontra)/i.test(mensagem)) {
-        if (fechar()) avisar('Este email já está inscrito na lista.');
-      } else {
-        envioNormal();
-      }
-    };
-
-    pedido.onerror = envioNormal;
-    pedido.src =
-      form.action.replace('/post?', '/post-json?') +
-      '&' + new URLSearchParams(new FormData(form)).toString() +
-      '&c=' + resposta;
-    document.body.appendChild(pedido);
-  });
 });
 
 const year = document.getElementById('year');

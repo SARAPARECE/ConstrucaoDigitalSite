@@ -79,10 +79,7 @@ window.CONTEUDO.cursos = {
     inscricao: 'https://isctemetadigital.pt/formacao/',
     cartao: 'Domine a modelação, documentação e partilha de modelos BIM em Autodesk Revit.',
     estado: 'Em breve',
-    /* Desenho axonométrico do edifício do Iscte, do curso de Revit do ISTAR.
-       Para não depender desse site, guarda o ficheiro em assets/img e troca o caminho.
-       Alternativa: gráfico próprio em assets/img/curso-revit.svg */
-    imagem: 'https://istar.iscte-iul.pt/cursorevit/wp-content/uploads/sites/2/2018/07/Fundo.png',
+    imagem: 'assets/img/curso-revit.webp',
     info: infoCurso(),
     sobre: sobreCurso('Revit'),
     formadores: ['Ricardo Resende', 'Sébastien Pinto da França Roux'],
@@ -145,7 +142,7 @@ window.CONTEUDO.cursos = {
     inscricao: 'https://isctemetadigital.pt/formacao/',
     cartao: 'Domine a modelação, documentação e entrega de modelos BIM em Graphisoft Archicad.',
     estado: 'Em breve',
-    imagem: 'assets/img/curso-archicad.jpg',
+    imagem: 'assets/img/curso-archicad.webp',
     info: infoCurso(),
     sobre: sobreCurso('Archicad'),
     formadores: ['Ricardo Resende', 'Sébastien Pinto da França Roux'],
@@ -207,8 +204,7 @@ window.CONTEUDO.cursos = {
     inscricao: 'https://isctemetadigital.pt/formacao/',
     cartao: 'Ligue o modelo BIM ao planeamento, controlo e acompanhamento diário da obra.',
     estado: 'Em breve',
-    /* alternativa: assets/img/curso-bim-obra.svg (gráfico) */
-    imagem: 'assets/img/curso-bim-obra.jpg',
+    imagem: 'assets/img/curso-bim-obra.webp',
     info: infoCurso('24 horas', '6 sessões'),
     sobre: [
       { titulo: 'Descrição', texto: 'Formação prática para aplicar BIM no contexto de obra, ligando modelos, equipas, planeamento e controlo de execução.' },
@@ -232,8 +228,7 @@ window.CONTEUDO.cursos = {
     inscricao: 'https://isctemetadigital.pt/formacao/',
     cartao: 'Selecione e utilize ferramentas digitais para planear, gerir e comunicar melhor em construção.',
     estado: 'Em breve',
-    /* alternativa: assets/img/curso-software-construcao.svg (gráfico) */
-    imagem: 'assets/img/curso-software-construcao.jpg',
+    imagem: 'assets/img/curso-software-construcao.webp',
     info: infoCurso('24 horas', '6 sessões'),
     sobre: [
       { titulo: 'Descrição', texto: 'Curso orientado para a escolha e uso de ferramentas digitais que simplificam o trabalho em projeto, obra e gestão.' },
@@ -257,7 +252,7 @@ window.CONTEUDO.cursos = {
     inscricao: 'https://isctemetadigital.pt/formacao/',
     cartao: 'Use dados BIM para medir impactes ambientais e apoiar decisões de projeto mais sustentáveis.',
     estado: 'Em breve',
-    imagem: 'assets/img/curso-ciclo-vida-bim.svg',
+    imagem: 'assets/img/curso-ciclo-vida-bim.webp',
     info: infoCurso('24 horas', '6 sessões'),
     sobre: [
       { titulo: 'Descrição', texto: 'Formação para integrar Avaliação do Ciclo de Vida (ACV) e BIM na comparação de soluções de projeto e construção.' },

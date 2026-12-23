@@ -284,16 +284,21 @@
       lista
         .map(
           (f) => `<article class="teacher reveal">
-            <img class="teacher-photo" src="${esc(caminho(f.foto))}" alt="${esc(f.nome)}" width="400" height="400" loading="lazy" />
+            <img class="teacher-photo" src="${esc(caminho(f.foto))}" alt="" width="400" height="400" loading="lazy" />
             <div class="teacher-body">
               <h3>${esc(f.nome)}</h3>
               ${f.cargo ? `<p class="teacher-role">${esc(f.cargo)}</p>` : ''}
-              ${f.texto ? `<p>${esc(f.texto)}</p>` : ''}
-              <div class="teacher-links">
-                ${f.perfil ? `<a class="link-arrow" href="${esc(f.perfil)}" target="_blank" rel="noreferrer">Perfil científico <i class="ico ico-ext" aria-hidden="true"></i></a>` : ''}
-                ${f.linkedin ? `<a class="link-arrow" href="${esc(f.linkedin)}" target="_blank" rel="noreferrer">LinkedIn <i class="ico ico-ext" aria-hidden="true"></i></a>` : ''}
+              <div class="teacher-mais">
+                <div>
+                  ${f.texto ? `<p>${esc(f.texto)}</p>` : ''}
+                  <div class="teacher-links">
+                    ${f.perfil ? `<a class="link-arrow" href="${esc(f.perfil)}" target="_blank" rel="noreferrer">Perfil científico <i class="ico ico-ext" aria-hidden="true"></i></a>` : ''}
+                    ${f.linkedin ? `<a class="link-arrow" href="${esc(f.linkedin)}" target="_blank" rel="noreferrer">LinkedIn <i class="ico ico-ext" aria-hidden="true"></i></a>` : ''}
+                  </div>
+                </div>
               </div>
             </div>
+            <button class="teacher-abrir" type="button" aria-expanded="false" aria-label="Biografia de ${esc(f.nome)}"></button>
           </article>`
         )
         .join(''),

@@ -87,6 +87,21 @@ window.CONTEUDO.site = {
     ]
   },
 
+  /* Inscrição na lista de emails (página inicial, antes do contacto).
+     As inscrições entram na lista "Divulgação" do Mailchimp. "mailchimp" é o endereço
+     do formulário dessa lista e "mailchimpConsentimento" o campo onde o Mailchimp
+     regista a autorização para enviar emails. Com "mailchimp" vazio, cada inscrição
+     chega por email a geral@construcaodigital.com e acrescenta-se à lista à mão. */
+  novidades: {
+    mailchimp:
+      'https://iscte-iul.us18.list-manage.com/subscribe/post?u=49b6e89d4fbc05d621bf63a32&id=eb9c40d610',
+    mailchimpConsentimento: 'gdpr[12965]',
+    consentimento:
+      'Quero receber por email novidades da Comunidade de Construção Digital. Posso cancelar em qualquer altura.',
+    privacidade: 'privacidade/',
+    obrigado: 'https://construcaodigital.com/inscricao/'
+  },
+
   /* Números da página inicial */
   numeros: [
     { valor: '2', contar: 2, legenda: 'Cursos de formação superior' },

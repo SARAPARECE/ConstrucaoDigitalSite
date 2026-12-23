@@ -16,7 +16,9 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 const palco = document.querySelector('[data-obra3d]');
 if (palco) {
   const comecar = () => iniciar(palco).catch((e) => { console.warn('Topo 3D:', e); });
-  if (document.readyState === 'complete') comecar(); else addEventListener('load', comecar, { once: true });
+  /* Preparar o 3D ocupa a máquina: espera que o título acabe de entrar */
+  const esperar = () => setTimeout(comecar, Math.max(0, 2600 - performance.now()));
+  if (document.readyState === 'complete') esperar(); else addEventListener('load', esperar, { once: true });
 }
 
 async function iniciar(palco) {

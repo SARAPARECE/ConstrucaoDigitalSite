@@ -701,6 +701,7 @@ p {
 }
 
 .h1-accent {
+  display: inline-block;
   color: var(--cyan);
 }
 
@@ -3166,6 +3167,62 @@ p {
   animation-delay: 0.34s;
 }
 
+/* Título da página inicial: "Construção" sobe, "Digital" desenha-se a traço e depois enche */
+@keyframes subir-linha {
+  from {
+    clip-path: inset(0 0 100% 0);
+    transform: translateY(70%);
+  }
+
+  to {
+    clip-path: inset(-25% -5% -25% -5%);
+  }
+}
+
+@keyframes desenhar-linha {
+  0% {
+    clip-path: inset(-25% 100% -25% 0);
+    color: transparent;
+    -webkit-text-stroke: 2px var(--cyan);
+  }
+
+  60% {
+    clip-path: inset(-25% -5% -25% 0);
+    color: transparent;
+    -webkit-text-stroke: 2px var(--cyan);
+  }
+
+  100% {
+    clip-path: inset(-25% -5% -25% 0);
+    -webkit-text-stroke: 0 var(--cyan);
+  }
+}
+
+.hero:not(.hero-sm) .hero-copy > h1 {
+  animation: none;
+}
+
+.h1-linha {
+  display: inline-block;
+  animation: subir-linha 0.8s 0.2s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+}
+
+.hero:not(.hero-sm) .h1-accent {
+  animation: desenhar-linha 1.5s 0.6s ease-out backwards;
+}
+
+.hero:not(.hero-sm) .h1-tail {
+  animation: entrar 0.7s 1.3s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+}
+
+.hero:not(.hero-sm) .hero-copy > .lead {
+  animation-delay: 1.45s;
+}
+
+.hero:not(.hero-sm) .hero-copy > .hero-actions {
+  animation-delay: 1.65s;
+}
+
 /* O traço por baixo de cada número desenha-se quando a faixa aparece */
 .stat.reveal strong::after {
   width: 0;
@@ -3196,7 +3253,10 @@ p {
     transform: none;
   }
 
-  .hero-copy > *,
+  .hero .hero-copy.hero-copy > *,
+  .hero .h1-linha.h1-linha,
+  .hero:not(.hero-sm) .h1-accent.h1-accent,
+  .hero:not(.hero-sm) .h1-tail.h1-tail,
   .hero-sm .container > * {
     animation: none;
   }

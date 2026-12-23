@@ -339,10 +339,13 @@ p {
   }
 }
 
-@media (min-width: 1025px) and (max-width: 1200px) {
+@media (min-width: 861px) {
   .menu a {
     white-space: nowrap;
   }
+}
+
+@media (min-width: 861px) and (max-width: 1240px) {
 
   .brand-divider,
   .brand-label {
@@ -1924,6 +1927,26 @@ p {
 
   .stat strong {
     font-size: 2.3rem;
+  }
+}
+
+/* Janelas estreitas de computador: o cabeçalho cabe sem deslocar a página para o lado */
+@media (min-width: 861px) and (max-width: 1040px) {
+  .site-header .menu {
+    gap: 0.5rem;
+  }
+
+  .site-header .menu a {
+    font-size: 0.78rem;
+  }
+
+  .site-header .nav {
+    gap: 0.6rem;
+  }
+
+  .site-header .nav-subscrever {
+    padding-inline: 0.85rem;
+    font-size: 0.8rem;
   }
 }
 

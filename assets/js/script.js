@@ -392,3 +392,57 @@ if (year) year.textContent = new Date().getFullYear();
   );
   mover();
 })();
+
+/* ---------- Inscrição na lista de emails ---------- */
+
+/* O Mailchimp responde ao site, que abre a nossa página de confirmação. Se pedir uma
+   verificação extra ou não responder, o formulário segue para a página do Mailchimp. */
+document.querySelectorAll('.formulario-novidades[action*="list-manage.com/subscribe/post?"]').forEach(function (form) {
+  const botao = form.querySelector('button[type="submit"]');
+  const nota = form.querySelector('.form-nota');
+
+  function avisar(texto) {
+    nota.textContent = texto;
+    nota.classList.toggle('visivel', Boolean(texto));
+  }
+
+  form.addEventListener('submit', (evento) => {
+    evento.preventDefault();
+    if (botao.disabled) return;
+    botao.disabled = true;
+    avisar('A inscrever...');
+
+    const nome = 'inscricao' + Date.now();
+    const pedido = document.createElement('script');
+    const limite = setTimeout(seguir, 12000);
+
+    function terminar() {
+      clearTimeout(limite);
+      window[nome] = () => {};
+      pedido.remove();
+      botao.disabled = false;
+    }
+    function seguir() {
+      terminar();
+      form.submit();
+    }
+
+    window[nome] = (resposta) => {
+      if (resposta.result === 'success') {
+        terminar();
+        window.location.href = form.dataset.obrigado;
+      } else if (/^0 - /.test(resposta.msg || '')) {
+        terminar();
+        avisar('Confirma o endereço de email: parece ter um erro.');
+        form.querySelector('[type="email"]').focus();
+      } else {
+        seguir();
+      }
+    };
+    pedido.onerror = seguir;
+    pedido.src =
+      form.action.replace('/subscribe/post?', '/subscribe/post-json?') +
+      '&' + new URLSearchParams(new FormData(form)) + '&c=' + nome;
+    document.head.append(pedido);
+  });
+});

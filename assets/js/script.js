@@ -317,6 +317,63 @@ document.querySelectorAll('.formulario:not(.formulario-novidades)').forEach(func
   });
 });
 
+/* Inscrição na lista: envia para o Mailchimp sem sair do site e mostra a nossa
+   página de confirmação. Se o Mailchimp não responder ou pedir uma verificação,
+   segue o envio normal, para a página dele. */
+document.querySelectorAll('.formulario-novidades[data-obrigado]').forEach(function (form) {
+  const nota = form.querySelector('.form-nota');
+  const botao = form.querySelector('button[type="submit"]');
+
+  function avisar(texto) {
+    nota.textContent = texto;
+    nota.classList.add('visivel');
+  }
+
+  form.addEventListener('submit', (evento) => {
+    evento.preventDefault();
+    if (botao.disabled) return;
+    botao.disabled = true;
+    nota.classList.remove('visivel');
+
+    const resposta = 'inscricaoMailchimp' + Date.now();
+    const pedido = document.createElement('script');
+    let terminado = false;
+
+    function fechar() {
+      if (terminado) return false;
+      terminado = true;
+      clearTimeout(limite);
+      pedido.remove();
+      botao.disabled = false;
+      return true;
+    }
+
+    function envioNormal() {
+      if (fechar()) form.submit();
+    }
+
+    const limite = setTimeout(envioNormal, 10000);
+
+    window[resposta] = (dados) => {
+      const mensagem = String((dados && dados.msg) || '');
+      if (dados && dados.result === 'success') {
+        if (fechar()) window.location.href = form.dataset.obrigado;
+      } else if (/already subscribed|já (está|se encontra)/i.test(mensagem)) {
+        if (fechar()) avisar('Este email já está inscrito na lista.');
+      } else {
+        envioNormal();
+      }
+    };
+
+    pedido.onerror = envioNormal;
+    pedido.src =
+      form.action.replace('/post?', '/post-json?') +
+      '&' + new URLSearchParams(new FormData(form)).toString() +
+      '&c=' + resposta;
+    document.body.appendChild(pedido);
+  });
+});
+
 const year = document.getElementById('year');
 if (year) year.textContent = new Date().getFullYear();
 

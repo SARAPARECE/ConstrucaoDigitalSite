@@ -208,7 +208,7 @@ window.CONTEUDO.cursos = {
     cartao: 'Ligue o modelo BIM ao planeamento, controlo e acompanhamento diário da obra.',
     estado: 'Em breve',
     /* alternativa: assets/img/curso-bim-obra.svg (gráfico) */
-    imagem: 'assets/img/curso-bim-obra.jpg',
+    imagem: 'assets/img/curso-bim-obra.webp',
     info: infoCurso('24 horas', '6 sessões'),
     sobre: [
       { titulo: 'Descrição', texto: 'Formação prática para aplicar BIM no contexto de obra, ligando modelos, equipas, planeamento e controlo de execução.' },
@@ -257,7 +257,7 @@ window.CONTEUDO.cursos = {
     inscricao: 'https://isctemetadigital.pt/formacao/',
     cartao: 'Use dados BIM para medir impactes ambientais e apoiar decisões de projeto mais sustentáveis.',
     estado: 'Em breve',
-    imagem: 'assets/img/curso-ciclo-vida-bim.svg',
+    imagem: 'assets/img/curso-ciclo-vida-bim.webp',
     info: infoCurso('24 horas', '6 sessões'),
     sobre: [
       { titulo: 'Descrição', texto: 'Formação para integrar Avaliação do Ciclo de Vida (ACV) e BIM na comparação de soluções de projeto e construção.' },

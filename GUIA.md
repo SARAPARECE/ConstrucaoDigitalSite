@@ -174,3 +174,9 @@ npm run compilar
 Para mudar as formas, editar `cena.py` ou `exportar.py` e correr
 `python exportar.py cena.bin 24` (precisa de `pip install bpy`) e depois
 `python compactar.py cena.bin ../../assets/3d/obra.bin.gz`, que reduz o ficheiro a metade.
+
+## Depois de mudar o aspeto
+
+Se mudares algo em `assets/css/` ou `assets/js/`, corre `python3 ferramentas/versao.py` antes de
+publicar. Assim, quem já tinha o site aberto recebe logo o estilo novo. Para mudar textos em
+`conteudo/` não é preciso.

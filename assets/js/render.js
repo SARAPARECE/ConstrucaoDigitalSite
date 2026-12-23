@@ -87,6 +87,11 @@
         <nav class="menu" id="mainMenu" aria-label="Navegação principal">${itens}</nav>
 
         <div class="nav-tools">
+          ${
+            site.subscrever
+              ? `<a class="nav-subscrever" href="${esc(caminho(site.subscrever.href))}" aria-label="${esc(site.subscrever.descricao)}">${esc(site.subscrever.texto)}</a>`
+              : ''
+          }
           <button class="icon-btn menu-toggle" type="button" aria-expanded="false" aria-controls="mainMenu" aria-label="Abrir menu">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
           </button>
@@ -111,6 +116,7 @@
           <a href="mailto:${esc(site.email)}">${esc(site.email)}</a>
           <span>${esc(site.locais)}</span>
           <span>Comunidade online</span>
+          <a href="${esc(caminho('#novidades'))}">Receber novidades por email</a>
         </div>
         <nav aria-label="Ligações externas">
           <h3>Iscte</h3>

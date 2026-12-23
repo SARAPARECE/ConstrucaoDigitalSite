@@ -55,6 +55,9 @@ window.CONTEUDO.site = {
     { texto: 'Contacto', href: '#contacto', destaque: true }
   ],
 
+  /* Botão azul do topo, visível em todas as páginas, também no telemóvel. */
+  subscrever: { texto: 'Subscrever', href: '#novidades', descricao: 'Subscrever as novidades por email' },
+
   rodape: {
     descricao:
       'Comunidade que liga academia, formação e indústria na transformação digital do setor AECO.',

@@ -500,22 +500,24 @@
         <input type="hidden" name="_next" value="${esc(config.obrigado)}" />
         <input type="text" name="_honey" style="display:none" tabindex="-1" autocomplete="off" />`
         }
-        <div class="campo">
-          <label for="n-nome">Nome</label>
-          <input id="n-nome" name="${mailchimp ? 'FNAME' : 'nome'}" type="text" required autocomplete="name" />
-        </div>
-        <div class="campo">
-          <label for="n-email">Email</label>
-          <input id="n-email" name="${mailchimp ? 'EMAIL' : 'email'}" type="email" required autocomplete="email" />
-        </div>
-        <div class="campo campo-largo consentimento">
-          <label><input type="checkbox" ${autorizacao} required /> <span>${esc(config.consentimento)}</span></label>
-        </div>
-        <div class="campo campo-largo">
+        <div class="novidades-barra">
+          <div class="campo">
+            <label for="n-nome">Nome</label>
+            <input id="n-nome" name="${mailchimp ? 'FNAME' : 'nome'}" type="text" required autocomplete="name" placeholder="O teu nome" />
+          </div>
+          <div class="campo">
+            <label for="n-email">Email</label>
+            <input id="n-email" name="${mailchimp ? 'EMAIL' : 'email'}" type="email" required autocomplete="email" placeholder="nome@exemplo.pt" />
+          </div>
           <button class="btn btn-primary btn-lg" type="submit">Inscrever-me <i class="ico ico-arrow" aria-hidden="true"></i></button>
-          <p class="novidades-privacidade"><a href="${esc(caminho(config.privacidade))}">Como tratamos os teus dados</a></p>
-          <p class="form-nota" role="status"></p>
         </div>
+        <div class="novidades-rodape">
+          <div class="consentimento">
+            <label><input type="checkbox" ${autorizacao} required /> <span>${esc(config.consentimento)}</span></label>
+          </div>
+          <a class="novidades-privacidade" href="${esc(caminho(config.privacidade))}">Como tratamos os teus dados</a>
+        </div>
+        <p class="form-nota" role="status"></p>
       </form>`;
   }
 

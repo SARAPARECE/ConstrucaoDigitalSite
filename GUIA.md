@@ -149,3 +149,26 @@ para o voltar a ligar basta pedir: é repor o botão no cabeçalho.
 É quase sempre uma vírgula a mais ou a menos, ou uma plica por fechar num
 ficheiro de `conteudo/`. Abre a página no browser, carrega em F12 e vê a consola:
 a mensagem a vermelho diz o ficheiro e a linha do erro.
+
+## Obra em 3D no topo da página inicial
+
+O topo é uma obra em 3D desenhada ao vivo. O rato roda a vista e faz avançar a
+obra, do modelo digital ao edifício pronto; sem rato, ou no telemóvel, avança sozinha.
+Ao passar o rato por um equipamento ou material aparece uma etiqueta.
+
+- **Mudar os textos das etiquetas:** `conteudo/obra3d.js`.
+- `assets/3d/obra.bin.gz` é o modelo e `assets/3d/ceu.webp` o céu (fotografia
+  "Spruit Sunrise", de Poly Haven, licença CC0).
+- `assets/img/topo/capa.webp` aparece enquanto o 3D carrega e em browsers sem 3D.
+- `assets/js/obra3d.js` é gerado: não o editar à mão.
+
+O edifício é inventado e foi modelado para este site. Para mudar o que se move, a luz
+ou as cores, editar `ferramentas/topo/obra3d.src.js` e correr, nessa pasta:
+
+```
+npm install
+npm run compilar
+```
+
+Para mudar as formas, editar `cena.py` ou `exportar.py` e correr
+`python exportar.py ../../assets/3d/obra.bin.gz 24` (precisa de `pip install bpy`).

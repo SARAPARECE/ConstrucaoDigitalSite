@@ -535,7 +535,7 @@ p {
   overflow: hidden;
   display: flex;
   align-items: center;
-  min-height: min(600px, calc(100vh - 76px - 215px));
+  min-height: clamp(560px, calc(100vh - 76px - 90px), 760px);
   background:
     radial-gradient(900px 480px at 85% 10%, rgba(0, 167, 225, 0.22), transparent 60%),
     radial-gradient(700px 420px at 10% 100%, rgba(13, 40, 194, 0.35), transparent 60%),
@@ -546,35 +546,131 @@ p {
   clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--corte) * 1%), 0 100%);
 }
 
-/* Modelo BIM a toda a largura do topo, escurecido à esquerda para o texto ler bem */
+/* Obra do topo. A imagem de fundo é a posição inicial, enquanto o resto carrega. */
 .hero-modelo {
   position: absolute;
   inset: 0;
-  background:
-    radial-gradient(900px 480px at 85% 10%, rgba(0, 167, 225, 0.14), transparent 60%),
-    linear-gradient(90deg, rgba(10, 15, 31, 0.88) 0%, rgba(10, 15, 31, 0.7) 45%, rgba(10, 15, 31, 0.3) 100%),
-    url('../img/topo-modelo.jpg') center / cover no-repeat;
-  pointer-events: none;
+  background: url('../img/topo/capa.webp') right center / cover no-repeat;
+}
+
+/* Escurece o lado do texto, para se ler bem sobre as luzes do fundo */
+.hero-modelo::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, rgba(6, 12, 26, 0.9), rgba(6, 12, 26, 0.76) 32%, transparent 60%);
+}
+
+.topo-vivo .hero-modelo {
+  background: none;
+}
+
+.hero-modelo canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  animation: topo-surge 0.9s ease-out;
+}
+
+@keyframes topo-surge {
+  from {
+    opacity: 0;
+  }
 }
 
 @media (max-width: 860px) {
   .hero-modelo {
-    background:
-      linear-gradient(180deg, rgba(10, 15, 31, 0.82) 0%, rgba(10, 15, 31, 0.72) 100%),
-      url('../img/topo-modelo.jpg') center / cover no-repeat;
+    background-size: auto 430px;
+    background-position: 86% bottom;
+  }
+
+  .hero-modelo::after {
+    display: none;
   }
 }
 
-.hero-grid {
-  display: none;
+/* Etiquetas da obra em 3D (textos em conteudo/obra3d.js) */
+.obra-ficha,
+.obra-pista,
+.obra-ponto {
   position: absolute;
-  inset: 0;
-  background-image:
-    linear-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.05) 1px, transparent 1px);
-  background-size: 56px 56px;
-  mask-image: linear-gradient(115deg, transparent 20%, #000 75%);
-  -webkit-mask-image: linear-gradient(115deg, transparent 20%, #000 75%);
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+.obra-ficha {
+  z-index: 3;
+  width: min(290px, calc(100% - 32px));
+  padding: 14px 16px 15px;
+  border-radius: 10px;
+  background: rgba(7, 16, 34, 0.92);
+  box-shadow: 0 14px 40px rgba(0, 8, 24, 0.45);
+  color: #fff;
+}
+
+.obra-ficha-tipo {
+  display: block;
+  color: #5cc9f5;
+  font-size: 0.74rem;
+  font-weight: 600;
+}
+
+.obra-ficha strong {
+  display: block;
+  margin: 2px 0 6px;
+  font-size: 1.05rem;
+  line-height: 1.25;
+}
+
+.obra-ficha p {
+  margin: 0;
+  color: #d5dfee;
+  font-size: 0.86rem;
+  line-height: 1.5;
+}
+
+.obra-ponto {
+  width: 12px;
+  height: 12px;
+  margin: -6px 0 0 -6px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: #00a3e0;
+  box-shadow: 0 0 0 4px rgba(0, 163, 224, 0.35);
+}
+
+.obra-ficha.visivel,
+.obra-ponto.visivel {
+  opacity: 1;
+}
+
+.obra-pista {
+  top: 20px;
+  right: 24px;
+  left: auto;
+  padding: 7px 13px;
+  border-radius: 99px;
+  background: rgba(7, 16, 34, 0.66);
+  color: #fff;
+  font-size: 0.8rem;
+}
+
+.topo-vivo .obra-pista:not(.vista) {
+  opacity: 1;
+}
+
+@media (max-width: 860px) {
+  .obra-pista {
+    top: auto;
+    right: 0;
+    bottom: 450px;
+    left: 0;
+    width: max-content;
+    margin: 0 auto;
+  }
 }
 
 .hero-content {
@@ -652,10 +748,12 @@ p {
   }
 }
 
+/* Faixa branca com os números, logo abaixo do topo */
 .stats-band {
   position: relative;
   z-index: 2;
-  padding: clamp(1.2rem, 2.6vw, 2rem) 0 clamp(0.8rem, 1.6vw, 1.2rem);
+  background: var(--bg, #fff);
+  padding: clamp(1.2rem, 2.6vw, 2rem) 0 clamp(1.4rem, 2.6vw, 2.2rem);
 }
 
 .stats {
@@ -1805,7 +1903,7 @@ p {
   }
 
   .hero {
-    min-height: calc(100vh - 64px - 290px);
+    min-height: 0;
     padding: 2rem 0 3.5rem;
     --corte: 6;
     clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--corte) * 1%), 0 100%);
@@ -1905,8 +2003,8 @@ p {
 /* Ecrãs baixos: hero mais compacto para os números caberem sem scroll */
 @media (min-width: 601px) and (max-height: 860px) {
   .hero {
-    min-height: 0;
-    padding: 1.8rem 0 3.4rem;
+    min-height: max(440px, calc(100vh - 76px - 130px));
+    padding: 1.8rem 0 4.6rem;
   }
 
   .h1-brand {
@@ -1947,6 +2045,38 @@ p {
   .site-header .nav-subscrever {
     padding-inline: 0.85rem;
     font-size: 0.8rem;
+  }
+}
+
+/* No telemóvel e no tablet o edifício do topo fica por baixo do texto */
+@media (max-width: 860px) {
+  .hero:not(.hero-sm) {
+    align-items: flex-start;
+    padding-bottom: 480px;
+  }
+}
+
+@media (min-width: 601px) and (max-width: 860px) {
+  .hero:not(.hero-sm) {
+    padding-bottom: 560px;
+  }
+}
+
+/* Título em duas linhas, para o edifício ter espaço à direita */
+@media (min-width: 861px) {
+  .hero:not(.hero-sm) .h1-accent {
+    display: block;
+  }
+
+  .hero:not(.hero-sm) .h1-brand {
+    line-height: 1;
+  }
+}
+
+/* Corte mais suave na página inicial, para não esconder o estaleiro */
+@media (min-width: 601px) {
+  .hero:not(.hero-sm) {
+    --corte: 5;
   }
 }
 
@@ -2978,5 +3108,100 @@ p {
     height: 112px;
     aspect-ratio: 1 / 1;
     align-self: start;
+  }
+}
+
+@media (min-width: 861px) and (max-width: 1040px) {
+  .hero:not(.hero-sm) .lead {
+    max-width: 400px;
+  }
+}
+
+/* Entradas mais vivas: os cartões sobem um a seguir ao outro e as imagens aproximam-se */
+.reveal {
+  transform: translateY(34px);
+  transition: opacity 0.7s ease, transform 0.8s cubic-bezier(0.2, 0.7, 0.2, 1);
+  transition-delay: calc(var(--ordem, 0) * 90ms);
+}
+
+/* Texto corrido: entra só com um ligeiro movimento */
+.reveal.entra-texto {
+  transform: translateY(18px);
+}
+
+.reveal.entra-lado {
+  transform: translateX(-30px);
+}
+
+.reveal.entra-texto.visible,
+.reveal.entra-lado.visible {
+  transform: none;
+}
+
+/* Topo: título, texto e botões entram em sequência ao abrir a página */
+@keyframes entrar {
+  from {
+    opacity: 0;
+    transform: translateY(26px);
+  }
+}
+
+.hero-copy > *,
+.hero-sm .container > * {
+  animation: entrar 0.8s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+}
+
+.hero-copy > :nth-child(2),
+.hero-sm .container > :nth-child(2) {
+  animation-delay: 0.1s;
+}
+
+.hero-copy > :nth-child(3),
+.hero-sm .container > :nth-child(3) {
+  animation-delay: 0.22s;
+}
+
+.hero-copy > :nth-child(n + 4),
+.hero-sm .container > :nth-child(n + 4) {
+  animation-delay: 0.34s;
+}
+
+/* O traço por baixo de cada número desenha-se quando a faixa aparece */
+.stat.reveal strong::after {
+  width: 0;
+  transition-delay: calc(0.35s + var(--ordem, 0) * 90ms);
+}
+
+.stat.reveal.visible strong::after {
+  width: 34px;
+}
+
+.stat.reveal.visible:hover strong::after {
+  width: 64px;
+  transition-delay: 0s;
+}
+
+@media (hover: hover) {
+  .card.reveal.visible:hover,
+  .news-card.reveal.visible:hover,
+  .teacher.reveal.visible:hover {
+    transform: translateY(-6px);
+    transition-duration: 0.25s;
+    transition-delay: 0s;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal.reveal {
+    transform: none;
+  }
+
+  .hero-copy > *,
+  .hero-sm .container > * {
+    animation: none;
+  }
+
+  .stat.reveal strong::after {
+    width: 34px;
   }
 }

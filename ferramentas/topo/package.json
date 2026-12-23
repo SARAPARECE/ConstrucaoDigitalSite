@@ -1,0 +1,11 @@
+{
+  "name": "topo-3d",
+  "private": true,
+  "scripts": {
+    "compilar": "esbuild obra3d.src.js --bundle --minify --format=iife --legal-comments=eof --outfile=../../assets/js/obra3d.js"
+  },
+  "dependencies": {
+    "esbuild": "^0.28.2",
+    "three": "^0.180.0"
+  }
+}

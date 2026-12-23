@@ -433,7 +433,7 @@ async function iniciar(palco) {
   mundo.add(terreno);
 
   /* ---------- Câmara ---------- */
-  let margem = 0, largura = 1, altoPalco = 1;   /* medidos só quando a janela muda */
+  let maxPontos = 3e6, margem = 0, largura = 1, altoPalco = 1;   /* medidos só quando a janela muda */
   const camara = new PerspectiveCamera(42.7, 2, 2, 1400);
   const olhar = { x: 0, y: 0, ax: 0, ay: 0 };
   function apontar() {
@@ -782,7 +782,7 @@ async function iniciar(palco) {
   function medir() {
     margem = parseFloat(getComputedStyle(hero).paddingBottom);
     largura = palco.clientWidth; altoPalco = palco.clientHeight;
-    const densidade = Math.min(devicePixelRatio || 1, 1.5) * nitidez;
+    const densidade = Math.min(Math.min(devicePixelRatio || 1, 1.5) * nitidez, Math.sqrt(maxPontos / (largura * altoPalco || 1)));
     render.setPixelRatio(densidade);
     render.setSize(largura, altoPalco, false);
     compositor.setPixelRatio(render.getPixelRatio());
@@ -790,16 +790,20 @@ async function iniciar(palco) {
     brilho.setSize((largura * densidade) / 2, (altoPalco * densidade) / 2);
     desenhar();
   }
-  /* Se a máquina não acompanha, a qualidade baixa sozinha, por degraus. Um degrau que não ajuda é desfeito. */
+  /* Se a máquina não acompanha, a qualidade baixa sozinha, por degraus. Um degrau que não ajuda é desfeito.
+     n: nitidez; pontos: milhões de pontos desenhados, no máximo. */
   const DEGRAUS = [
-    { n: 1, amostras: 4, sombra: 3, folhas: 0.5 },
-    { n: 0.9, amostras: 2, sombra: 5, folhas: 0.35 },
-    { n: 0.85, amostras: 2, sombra: 8, folhas: 0.25, semBrilho: true },
-    { n: 0.75, amostras: 2, sombra: 20, folhas: 0.2, semBrilho: true },
+    { n: 1, pontos: 3.2, amostras: 4, sombra: 3, folhas: 0.5 },
+    { n: 0.9, pontos: 1.8, amostras: 2, sombra: 5, folhas: 0.35, semBrilho: true },
+    { n: 0.85, pontos: 1.1, amostras: 2, sombra: 8, folhas: 0.25, semBrilho: true },
+    { n: 0.75, pontos: 0.75, amostras: 2, sombra: 20, folhas: 0.2, semBrilho: true },
   ];
-  let degrau = 0, sombraCada = 3, mediaAntes = Infinity, fixo = false, tempos = [], somaTempos = 0, aquecer = 40;
+  /* As placas integradas começam logo num degrau que aguentam */
+  const placa = (() => { const g = render.getContext(), x = g.getExtension('WEBGL_debug_renderer_info'); return String(g.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : g.RENDERER)); })();
+  let degrau = /intel(?!.*arc)|uhd|iris|radeon\(tm\) graphics|vega \d+ |mali|adreno|swiftshader|basic render/i.test(placa) ? 2 : 0;
+  let degrauAntes = degrau, sombraCada = 3, mediaAntes = Infinity, fixo = false, tempos = [], somaTempos = 0, aquecer = 1500;
   function ajustar(d) {
-    nitidez = d.n; brilho.enabled = !d.semBrilho; sombraCada = d.sombra;
+    nitidez = d.n; maxPontos = d.pontos * 1e6; brilho.enabled = !d.semBrilho; sombraCada = d.sombra;
     for (const r of [compositor.renderTarget1, compositor.renderTarget2]) { r.samples = leve ? Math.min(2, d.amostras) : d.amostras; r.dispose(); }
     for (const [g, n] of copas) g.setDrawRange(0, Math.floor((n * d.folhas) / 6) * 6);
     medir();
@@ -807,16 +811,17 @@ async function iniciar(palco) {
   function vigiar(ms) {
     /* Os primeiros quadros, e os que se seguem a uma mudança, são sempre lentos */
     if (fixo || ms > 1000) return;
-    if (aquecer > 0) { aquecer--; return; }
+    if (aquecer > 0) { aquecer -= ms; return; }
     tempos.push(ms); somaTempos += ms;
-    if (tempos.length < 40 && somaTempos < 2500) return;
+    if (somaTempos < 900) return;
     const media = tempos.sort((a, b) => a - b)[Math.floor(tempos.length * 0.6)];
     tempos = []; somaTempos = 0;
-    if (media > mediaAntes * 0.92) { fixo = true; ajustar(DEGRAUS[--degrau]); return; }
-    if (media < 24) { mediaAntes = Infinity; return; }
-    if (degrau === DEGRAUS.length - 1) return;
-    mediaAntes = media; aquecer = 12;
-    ajustar(DEGRAUS[++degrau]);
+    if (media > mediaAntes * 0.92) { fixo = true; degrau = degrauAntes; ajustar(DEGRAUS[degrau]); return; }
+    mediaAntes = Infinity;
+    if (media < 24 || degrau === DEGRAUS.length - 1) return;
+    mediaAntes = media; degrauAntes = degrau; aquecer = 400;
+    degrau = Math.min(DEGRAUS.length - 1, degrau + (media > 45 ? 2 : 1));
+    ajustar(DEGRAUS[degrau]);
   }
   function passo(agora) {
     pedido = 0;
@@ -873,14 +878,14 @@ async function iniciar(palco) {
   cena.matrixWorldAutoUpdate = false;   /* é feito uma vez por quadro, em desenhar() */
   mundo.traverse((o) => { if (o.isMesh && o !== carga && o !== abobada && !o.isPoints) { o.updateMatrix(); o.matrixAutoUpdate = false; } });
   mexer(relogio);
-  medir();
+  ajustar(DEGRAUS[degrau]);
   await render.compileAsync(cena, camara).catch(() => {});
   palco.append(render.domElement);
   hero.classList.add('topo-vivo');
   new ResizeObserver(medir).observe(palco);
   /* Para os testes: desenha um instante certo */
   palco.instante = (u, ox = 0, oy = 0, t = 4) => { nivel = u; olhar.x = ox; olhar.y = oy; mexer(t); render.shadowMap.needsUpdate = true; desenhar(); return render.info.render; };
-  palco.estado = () => ({ degrau, fixo, mediaAntes });
+  palco.estado = () => ({ degrau, fixo, mediaAntes, placa });
   palco.ajustar = (d) => { fixo = true; ajustar(d); };
   palco.DEGRAUS = DEGRAUS;
   palco.apanhar = (x, y) => { const a = apanhar(x, y, 0.4); escolher(a); desenhar(); return a?.nome; };

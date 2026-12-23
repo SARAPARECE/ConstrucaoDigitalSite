@@ -286,6 +286,7 @@ async function iniciar(palco) {
   }
   /* A mesma peça muitas vezes: árvores, carros, gruas ao longe */
   const _m = new Matrix4(), _q = new Quaternion(), _e = new Euler(0, 0, 0, 'ZYX'), _v = new Vector3(), _s = new Vector3();
+  const copas = [];   /* folhas das árvores ao longe, para aliviar máquinas lentas */
   function repetir(peca, n, corte, sombra, folhas = 1) {
     const malhas = [];
     const percorrer = (no, pai) => {
@@ -296,7 +297,7 @@ async function iniciar(palco) {
       }
       for (const p of no.m) {
         const m = preparar(new InstancedMesh(geometria(p).clone().applyMatrix4(t), materialDe(p.mat, corte, false), n), p.mat, sombra);
-        if (p.mat === 'folha' && folhas < 1) m.geometry.setDrawRange(0, Math.floor((p.t * folhas) / 6) * 6);
+        if (p.mat === 'folha' && folhas < 1) { m.geometry.setDrawRange(0, Math.floor((p.t * folhas) / 6) * 6); copas.push([m.geometry, p.t]); }
         m.frustumCulled = false;
         malhas.push(m); mundo.add(m);
       }
@@ -789,20 +790,33 @@ async function iniciar(palco) {
     brilho.setSize((largura * densidade) / 2, (altoPalco * densidade) / 2);
     desenhar();
   }
-  /* Se a máquina não acompanha, a qualidade baixa sozinha, por degraus */
-  const DEGRAUS = [{ n: 1 }, { n: 0.8 }, { n: 0.8, semBrilho: true }, { n: 0.62, semBrilho: true, sombra: 12 }, { n: 0.5, semBrilho: true, sombra: 60 }];
-  let degrau = 0, lentos = 0, contados = 0, sombraCada = 3;
-  function vigiar(ms) {
-    if (ms > 1000) return;   /* a página esteve parada */
-    contados++; lentos += ms;
-    if (contados < 24 && lentos < 1200) return;
-    const media = lentos / contados;
-    contados = lentos = 0;
-    if (media < 24 || degrau === DEGRAUS.length - 1) return;
-    degrau = Math.min(DEGRAUS.length - 1, degrau + (media > 60 ? 2 : 1));
-    const d = DEGRAUS[degrau];
-    nitidez = d.n; brilho.enabled = !d.semBrilho; sombraCada = d.sombra || 3;
+  /* Se a máquina não acompanha, a qualidade baixa sozinha, por degraus. Um degrau que não ajuda é desfeito. */
+  const DEGRAUS = [
+    { n: 1, amostras: 4, sombra: 3, folhas: 0.5 },
+    { n: 0.9, amostras: 2, sombra: 5, folhas: 0.35 },
+    { n: 0.85, amostras: 2, sombra: 8, folhas: 0.25, semBrilho: true },
+    { n: 0.75, amostras: 2, sombra: 20, folhas: 0.2, semBrilho: true },
+  ];
+  let degrau = 0, sombraCada = 3, mediaAntes = Infinity, fixo = false, tempos = [], somaTempos = 0, aquecer = 40;
+  function ajustar(d) {
+    nitidez = d.n; brilho.enabled = !d.semBrilho; sombraCada = d.sombra;
+    for (const r of [compositor.renderTarget1, compositor.renderTarget2]) { r.samples = leve ? Math.min(2, d.amostras) : d.amostras; r.dispose(); }
+    for (const [g, n] of copas) g.setDrawRange(0, Math.floor((n * d.folhas) / 6) * 6);
     medir();
+  }
+  function vigiar(ms) {
+    /* Os primeiros quadros, e os que se seguem a uma mudança, são sempre lentos */
+    if (fixo || ms > 1000) return;
+    if (aquecer > 0) { aquecer--; return; }
+    tempos.push(ms); somaTempos += ms;
+    if (tempos.length < 40 && somaTempos < 2500) return;
+    const media = tempos.sort((a, b) => a - b)[Math.floor(tempos.length * 0.6)];
+    tempos = []; somaTempos = 0;
+    if (media > mediaAntes * 0.92) { fixo = true; ajustar(DEGRAUS[--degrau]); return; }
+    if (media < 24) { mediaAntes = Infinity; return; }
+    if (degrau === DEGRAUS.length - 1) return;
+    mediaAntes = media; aquecer = 12;
+    ajustar(DEGRAUS[++degrau]);
   }
   function passo(agora) {
     pedido = 0;
@@ -856,6 +870,8 @@ async function iniciar(palco) {
   new IntersectionObserver((e) => { visivel = e[0].isIntersecting; continuar(); }).observe(hero);
   document.addEventListener('visibilitychange', continuar);
 
+  cena.matrixWorldAutoUpdate = false;   /* é feito uma vez por quadro, em desenhar() */
+  mundo.traverse((o) => { if (o.isMesh && o !== carga && o !== abobada && !o.isPoints) { o.updateMatrix(); o.matrixAutoUpdate = false; } });
   mexer(relogio);
   medir();
   await render.compileAsync(cena, camara).catch(() => {});
@@ -864,7 +880,9 @@ async function iniciar(palco) {
   new ResizeObserver(medir).observe(palco);
   /* Para os testes: desenha um instante certo */
   palco.instante = (u, ox = 0, oy = 0, t = 4) => { nivel = u; olhar.x = ox; olhar.y = oy; mexer(t); render.shadowMap.needsUpdate = true; desenhar(); return render.info.render; };
-  palco.estado = () => ({ degrau, programas: render.info.programs.length });
+  palco.estado = () => ({ degrau, fixo, mediaAntes });
+  palco.ajustar = (d) => { fixo = true; ajustar(d); };
+  palco.DEGRAUS = DEGRAUS;
   palco.apanhar = (x, y) => { const a = apanhar(x, y, 0.4); escolher(a); desenhar(); return a?.nome; };
   palco.pontos = () => alvos.filter(existe).map((a) => { const { x, y } = noEcra(a, _t); return [a.nome, Math.round(x), Math.round(y)]; });
   continuar();

@@ -468,10 +468,17 @@
     const destino = mailchimp || geral.endpoint || '';
     if (!destino) return '';
 
+    /* Campo escondido que o Mailchimp usa para apanhar inscrições automáticas. */
+    const pedido = new URLSearchParams(mailchimp.split('?')[1] || '');
+    const armadilha = 'b_' + pedido.get('u') + '_' + pedido.get('id');
+    const autorizacao = mailchimp
+      ? `name="${esc(config.mailchimpConsentimento || 'consentimento')}" value="Y"`
+      : `name="consentimento" value="${esc(config.consentimento)}"`;
+
     return `<form class="formulario formulario-novidades" action="${esc(destino)}" method="post">
         ${
           mailchimp
-            ? ''
+            ? `<div style="position:absolute;left:-5000px" aria-hidden="true"><input type="text" name="${esc(armadilha)}" tabindex="-1" value="" autocomplete="off" /></div>`
             : `<input type="hidden" name="_subject" value="Inscrição na lista de emails" />
         <input type="hidden" name="_captcha" value="false" />
         <input type="hidden" name="_template" value="table" />
@@ -487,7 +494,7 @@
           <input id="n-email" name="${mailchimp ? 'EMAIL' : 'email'}" type="email" required autocomplete="email" />
         </div>
         <div class="campo campo-largo consentimento">
-          <label><input type="checkbox" name="consentimento" value="${esc(config.consentimento)}" required /> <span>${esc(config.consentimento)}</span></label>
+          <label><input type="checkbox" ${autorizacao} required /> <span>${esc(config.consentimento)}</span></label>
         </div>
         <div class="campo campo-largo">
           <button class="btn btn-primary btn-lg" type="submit">Inscrever-me <i class="ico ico-arrow" aria-hidden="true"></i></button>

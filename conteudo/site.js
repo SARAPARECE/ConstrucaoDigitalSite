@@ -69,19 +69,14 @@ window.CONTEUDO.site = {
   },
 
   /* Formulário de candidatura e contacto.
-     Sem "endpoint" preenchido, o formulário abre o programa de email do
-     visitante já com tudo escrito. Para receber as respostas diretamente na
-     caixa de correio, cria um formulário gratuito em formspree.io ou
-     formsubmit.co e cola aqui o endereço que te derem. */
+     Sem "chaveWeb3forms", o formulário abre o programa de email do visitante já
+     com tudo escrito. */
   formulario: {
-    /* Para as mensagens chegarem à caixa de correio sem abrir o programa de email,
-       o formulário é enviado pelo FormSubmit. A primeira mensagem enviada faz
-       chegar um email de ativação a geral@construcaodigital.com: basta clicar no
-       link uma vez. Deixando "endpoint" vazio, volta a abrir o email do visitante. */
+    /* As mensagens chegam à caixa geral@construcaodigital.com pelo Web3Forms, com a
+       chave em "chaveWeb3forms" (pode ser pública). Se o envio falhar, abre-se o
+       programa de email do visitante com a mensagem já escrita. */
     destino: 'geral@construcaodigital.com',
-    endpoint: 'https://formsubmit.co/geral@construcaodigital.com',
-    /* Chave do Web3Forms (pode ser pública). Quando preenchida, substitui o FormSubmit. */
-    chaveWeb3forms: '',
+    chaveWeb3forms: 'f51516d9-aac6-49cb-bd62-e4ec0d3f5ab4',
     cursos: [
       'Modelação BIM: Revit',
       'Modelação BIM: Archicad',

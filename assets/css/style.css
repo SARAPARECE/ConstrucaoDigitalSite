@@ -535,7 +535,7 @@ p {
   overflow: hidden;
   display: flex;
   align-items: center;
-  min-height: min(600px, calc(100vh - 76px - 215px));
+  min-height: clamp(540px, calc(100vh - 76px - 90px), 760px);
   background:
     radial-gradient(900px 480px at 85% 10%, rgba(0, 167, 225, 0.22), transparent 60%),
     radial-gradient(700px 420px at 10% 100%, rgba(13, 40, 194, 0.35), transparent 60%),
@@ -546,35 +546,35 @@ p {
   clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--corte) * 1%), 0 100%);
 }
 
-/* Modelo BIM a toda a largura do topo, escurecido à esquerda para o texto ler bem */
+/* Obra do topo. A imagem de fundo é a posição inicial, enquanto o resto carrega. */
 .hero-modelo {
   position: absolute;
   inset: 0;
-  background:
-    radial-gradient(900px 480px at 85% 10%, rgba(0, 167, 225, 0.14), transparent 60%),
-    linear-gradient(90deg, rgba(10, 15, 31, 0.88) 0%, rgba(10, 15, 31, 0.7) 45%, rgba(10, 15, 31, 0.3) 100%),
-    url('../img/topo-modelo.jpg') center / cover no-repeat;
-  pointer-events: none;
+  background: url('../img/topo/21.webp') right center / cover no-repeat;
+}
+
+.topo-vivo .hero-modelo {
+  background: none;
+}
+
+.hero-modelo canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  animation: topo-surge 0.9s ease-out;
+}
+
+@keyframes topo-surge {
+  from {
+    opacity: 0;
+  }
 }
 
 @media (max-width: 860px) {
   .hero-modelo {
-    background:
-      linear-gradient(180deg, rgba(10, 15, 31, 0.82) 0%, rgba(10, 15, 31, 0.72) 100%),
-      url('../img/topo-modelo.jpg') center / cover no-repeat;
+    background-size: auto 430px;
+    background-position: 86% bottom;
   }
-}
-
-.hero-grid {
-  display: none;
-  position: absolute;
-  inset: 0;
-  background-image:
-    linear-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.05) 1px, transparent 1px);
-  background-size: 56px 56px;
-  mask-image: linear-gradient(115deg, transparent 20%, #000 75%);
-  -webkit-mask-image: linear-gradient(115deg, transparent 20%, #000 75%);
 }
 
 .hero-content {
@@ -1805,7 +1805,7 @@ p {
   }
 
   .hero {
-    min-height: calc(100vh - 64px - 290px);
+    min-height: 0;
     padding: 2rem 0 3.5rem;
     --corte: 6;
     clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--corte) * 1%), 0 100%);
@@ -1905,8 +1905,8 @@ p {
 /* Ecrãs baixos: hero mais compacto para os números caberem sem scroll */
 @media (min-width: 601px) and (max-height: 860px) {
   .hero {
-    min-height: 0;
-    padding: 1.8rem 0 3.4rem;
+    min-height: max(440px, calc(100vh - 76px - 130px));
+    padding: 1.8rem 0 4.6rem;
   }
 
   .h1-brand {
@@ -1947,6 +1947,27 @@ p {
   .site-header .nav-subscrever {
     padding-inline: 0.85rem;
     font-size: 0.8rem;
+  }
+}
+
+/* No telemóvel e no tablet o edifício do topo fica por baixo do texto */
+@media (max-width: 860px) {
+  .hero:not(.hero-sm) {
+    align-items: flex-start;
+    padding-bottom: 430px;
+  }
+}
+
+@media (min-width: 601px) and (max-width: 860px) {
+  .hero:not(.hero-sm) {
+    padding-bottom: 490px;
+  }
+}
+
+/* Corte mais suave na página inicial, para não esconder o estaleiro */
+@media (min-width: 601px) {
+  .hero:not(.hero-sm) {
+    --corte: 5;
   }
 }
 

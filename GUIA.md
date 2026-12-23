@@ -149,3 +149,19 @@ para o voltar a ligar basta pedir: é repor o botão no cabeçalho.
 É quase sempre uma vírgula a mais ou a menos, ou uma plica por fechar num
 ficheiro de `conteudo/`. Abre a página no browser, carrega em F12 e vê a consola:
 a mensagem a vermelho diz o ficheiro e a linha do erro.
+
+## Obra interativa no topo da página inicial
+
+O topo mostra um edifício que passa de modelo digital a obra construída quando o
+rato vai da esquerda para a direita, e volta atrás no sentido contrário. Em ecrãs
+táteis constrói-se sozinho e também responde ao dedo.
+
+São 36 imagens em `assets/img/topo/` (de `00.webp` a `35.webp`), que
+`assets/js/topo.js` troca conforme a posição do rato. O edifício é inventado e foi
+modelado para este site; a cena está em `ferramentas/topo/cena.py` (Blender, com
+`pip install bpy`). Para a alterar, mudar a cena, gerar as imagens de novo e
+convertê-las para WebP:
+
+```
+python cena.py pasta-de-saida 36 1440 28
+```

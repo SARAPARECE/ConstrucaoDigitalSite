@@ -153,7 +153,8 @@ a mensagem a vermelho diz o ficheiro e a linha do erro.
 ## Edifício 3D do topo da página inicial
 
 O topo mostra um edifício em 3D que passa de modelo digital a obra construída
-com o cursor. O site usa `assets/js/topo3d.js`, que é um ficheiro gerado: não o
+quando o rato vai da esquerda para a direita. Em ecrãs táteis constrói-se sozinho
+e também responde ao dedo. O site usa `assets/js/topo3d.js`, que é um ficheiro gerado: não o
 editar. A fonte é `ferramentas/topo3d/topo3d.src.js`. Para o voltar a gerar:
 
 ```

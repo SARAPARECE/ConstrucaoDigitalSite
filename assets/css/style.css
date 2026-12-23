@@ -566,85 +566,9 @@ p {
   }
 }
 
-.topo-cursor {
-  display: none;
-}
-
-.topo-vivo .topo-cursor {
-  display: block;
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: calc(var(--corte) * 1% + 0.4rem);
-  pointer-events: none;
-}
-
-.topo-cursor label {
-  display: flex;
-  align-items: center;
-  gap: 0.9rem;
-  width: min(460px, 100%);
-  margin-left: auto;
-  color: #ffffff;
-  font-size: 0.8rem;
-  font-weight: 600;
-  white-space: nowrap;
-  pointer-events: auto;
-}
-
-.topo-cursor input {
-  --valor: 62%;
-  flex: 1;
-  min-width: 0;
-  height: 32px;
-  margin: 0;
-  background: transparent;
-  cursor: ew-resize;
-  appearance: none;
-  -webkit-appearance: none;
-}
-
-.topo-cursor input::-webkit-slider-runnable-track {
-  height: 3px;
-  background: linear-gradient(90deg, #ffb868 var(--valor), rgba(143, 227, 255, 0.55) var(--valor));
-}
-
-.topo-cursor input::-moz-range-track {
-  height: 3px;
-  background: linear-gradient(90deg, #ffb868 var(--valor), rgba(143, 227, 255, 0.55) var(--valor));
-}
-
-.topo-cursor input::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  width: 22px;
-  height: 22px;
-  margin-top: -9.5px;
-  border: 4px solid var(--cyan);
-  border-radius: 50%;
-  background: #ffffff;
-}
-
-.topo-cursor input::-moz-range-thumb {
-  width: 14px;
-  height: 14px;
-  border: 4px solid var(--cyan);
-  border-radius: 50%;
-  background: #ffffff;
-}
-
-.topo-cursor input:focus-visible {
-  outline: 2px solid var(--cyan);
-  outline-offset: 2px;
-}
-
 @media (max-width: 860px) {
   .topo-fixo .hero-modelo {
     background-position: 74% bottom;
-  }
-
-  .topo-cursor label {
-    gap: 0.6rem;
-    font-size: 0.72rem;
   }
 }
 

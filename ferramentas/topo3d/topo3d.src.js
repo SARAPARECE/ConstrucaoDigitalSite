@@ -1,18 +1,18 @@
 /* Edifício interativo do topo da página inicial (three.js).
    Gera assets/js/topo3d.js. Para recompilar, ver GUIA.md. */
 import {
-  AdditiveBlending, BackSide, BoxGeometry, BufferGeometry, CanvasTexture, Color, DirectionalLight, Float32BufferAttribute,
+  AdditiveBlending, BackSide, BoxGeometry, BufferGeometry, CanvasTexture, Color, CylinderGeometry, DirectionalLight, Euler, Float32BufferAttribute,
   Group, HemisphereLight, IcosahedronGeometry, InstancedMesh, LineBasicMaterial, LineSegments, Matrix4, Mesh, MeshBasicMaterial,
   MeshStandardMaterial, PCFSoftShadowMap, PerspectiveCamera, Plane, PlaneGeometry, PMREMGenerator, PointLight, Points,
   PointsMaterial, Quaternion, Scene, ShaderMaterial, SphereGeometry, SRGBColorSpace, ACESFilmicToneMapping, Vector3, WebGLRenderer
 } from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 const palco = document.querySelector('[data-topo3d]');
 if (palco) iniciar(palco);
 
 function iniciar(palco) {
   const hero = palco.closest('.hero');
-  const cursor = hero.querySelector('.topo-cursor input');
   const calmo = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   let render;
@@ -201,8 +201,9 @@ function iniciar(palco) {
   L(g2, 0, 7, 0, 30, 1.6, 0); L(g2, 0, 7, 0, -11, 1.6, 0); L(g2, -0.7, 0, 0, 0, 7, 0); L(g2, 0.7, 0, 0, 0, 7, 0);
   L(g2, 24, 0, 0, 24, -8, 0); arestas(g2, 24, -8.6, 0, 3, 0.5, 1);
   lanca.position.set(gx, gh, gz);
-  lanca.add(traco(g2, '#ffb868', 0.85));
-  edificio.add(traco(g1, '#ffb868', 0.6), lanca);
+  const grua = [traco(g1, '#ffb868', 0.6), traco(g2, '#ffb868', 0.85)];
+  lanca.add(grua[1]);
+  edificio.add(grua[0], lanca);
 
   /* Luzes de obra nos pisos em construção */
   const luzes = [0, 1].map((i) => { const p = new PointLight('#ffb25e', 120, 24, 1.7); p.position.set(i ? 8 : -7, 0, 4); edificio.add(p); return p; });
@@ -234,6 +235,168 @@ function iniciar(palco) {
   chao.renderOrder = -1;
   edificio.add(chao);
 
+  /* ---------- Estaleiro ---------- */
+  const tinta = (color, roughness = 0.55, metalness = 0.15, extra) => new MeshStandardMaterial({ color, roughness, metalness, ...extra });
+  const T = {
+    amarelo: tinta('#f5a800'), escuro: tinta('#20242c', 0.7), aco: tinta('#8d97a5', 0.35, 0.7), branco: tinta('#e9edf2'),
+    azul: tinta('#0b8fc4'), laranja: tinta('#ff6a1f', 0.7, 0, { emissive: '#ff5a10', emissiveIntensity: 0.25 }), madeira: tinta('#b98a56', 0.9, 0),
+    terra: tinta('#6d5440', 1, 0), tijolo: tinta('#b4573a', 0.9, 0), vidro: tinta('#14263c', 0.1, 0.8), pele: tinta('#c99a78', 0.9, 0),
+    luz: tinta('#fff3d6', 0.5, 0, { emissive: '#ffe2a6', emissiveIntensity: 2.4 }),
+    farol: tinta('#ff3b2f', 0.5, 0, { emissive: '#ff2a1c', emissiveIntensity: 1.6 }), copa: tinta('#2f7a55', 0.9, 0)
+  };
+
+  /* Junta as peças de cada máquina por cor, para o navegador desenhar poucas malhas */
+  const peca = (...partes) => {
+    const porCor = new Map();
+    for (const [cor, tipo, x, y, z, a, b, c, rx = 0, ry = 0, rz = 0] of partes) {
+      const g = tipo === 'caixa' ? new BoxGeometry(a, b, c) : tipo === 'esfera' ? new IcosahedronGeometry(a, 2) : new CylinderGeometry(a, b, c, 18);
+      g.applyMatrix4(new Matrix4().compose(new Vector3(x, y, z), new Quaternion().setFromEuler(new Euler(rx, ry, rz)), new Vector3(1, 1, 1)));
+      if (!porCor.has(cor)) porCor.set(cor, []);
+      porCor.get(cor).push(g.index ? g.toNonIndexed() : g);
+    }
+    const grupo = new Group();
+    porCor.forEach((lista, cor) => {
+      const m = new Mesh(mergeGeometries(lista), T[cor]);
+      m.castShadow = m.receiveShadow = true;
+      grupo.add(m);
+    });
+    return grupo;
+  };
+  const C = 'caixa', R = 'cilindro', E = 'esfera', Q = Math.PI / 2;
+  const rodas = (xs, larg, raio) => xs.flatMap((x) => [-1, 1].flatMap((s) => [
+    ['escuro', R, x, raio, s * larg / 2, raio, raio, 0.7, Q], ['aco', R, x, raio, s * (larg / 2 + 0.05), raio * 0.5, raio * 0.5, 0.72, Q]
+  ]));
+
+  const obra = [], jardim = []; /* o que aparece durante a obra, e o que fica no fim */
+  const por = (lista, grupo, x, z, ry = 0, escala = 1) => {
+    grupo.position.set(x, -0.2, z);
+    grupo.rotation.y = ry;
+    grupo.userData.escala = escala;
+    edificio.add(grupo);
+    lista.push(grupo);
+    return grupo;
+  };
+
+  /* Terreno */
+  const telaTerra = document.createElement('canvas');
+  telaTerra.width = telaTerra.height = 256;
+  const ct = telaTerra.getContext('2d');
+  ct.filter = 'blur(9px)'; ct.fillStyle = '#fff'; ct.fillRect(22, 22, 212, 212); ct.filter = 'none';
+  ct.globalCompositeOperation = 'source-atop';
+  for (let i = 0; i < 1600; i++) {
+    const v = 130 + acaso() * 125 | 0;
+    ct.fillStyle = `rgba(${v},${v},${v},.35)`;
+    ct.fillRect(acaso() * 256, acaso() * 256, 1 + acaso() * 9, 1 + acaso() * 2);
+  }
+  const mapaTerra = new CanvasTexture(telaTerra);
+  mapaTerra.colorSpace = SRGBColorSpace;
+  const terreno = new Mesh(new PlaneGeometry(82, 66), new MeshStandardMaterial({ map: mapaTerra, transparent: true, roughness: 1, depthWrite: false }));
+  terreno.rotation.x = -Q;
+  terreno.position.set(5, -0.22, 7);
+  terreno.receiveShadow = true;
+  edificio.add(terreno);
+  const corTerra = new Color('#8a6a4c'), corPraca = new Color('#66707f');
+
+  /* Escavadora */
+  const escavadora = por(obra, peca(
+    ['escuro', C, 0, 0.7, -1.5, 5.4, 1.3, 0.95], ['escuro', C, 0, 0.7, 1.5, 5.4, 1.3, 0.95], ['aco', C, 0, 0.8, 0, 2.6, 0.7, 2.4]
+  ), -9, 21, -0.35, 1.3);
+  const torre = peca(
+    ['amarelo', C, -0.7, 2.15, 0, 4.2, 1.5, 3], ['escuro', C, -2.7, 2.1, 0, 0.7, 1.7, 3], ['amarelo', C, 0.7, 3.5, 0.85, 1.7, 1.9, 1.3],
+    ['vidro', C, 0.78, 3.65, 0.85, 1.75, 1.2, 1.36], ['escuro', R, -1.7, 3.2, -0.8, 0.13, 0.13, 0.9]
+  );
+  const lanco = peca(['amarelo', C, 1.7, 0.75, 0, 4, 0.75, 0.6, 0, 0, 0.42], ['amarelo', C, 4.5, 1.35, 0, 2.6, 0.6, 0.5, 0, 0, -0.18], ['aco', R, 1.7, 0.1, 0, 0.14, 0.14, 2.6, 0, 0, -1.0]);
+  const braco = peca(['amarelo', C, 0.1, -1.4, 0, 0.55, 3.4, 0.45], ['aco', R, -0.4, -0.7, 0, 0.1, 0.1, 2]);
+  const balde = peca(['escuro', C, -0.1, -0.5, 0, 1.3, 0.9, 1.3], ['aco', C, -0.75, -0.85, 0, 0.35, 0.25, 1.3]);
+  lanco.position.set(1.2, 2.3, -0.5); braco.position.set(5.7, 1.1, 0); balde.position.set(0.1, -3.1, 0);
+  braco.add(balde); lanco.add(braco); torre.add(lanco); escavadora.add(torre);
+
+  /* Camião betoneira */
+  const betoneira = por(obra, peca(
+    ...rodas([-3.4, -2, 2.9], 2.4, 0.72), ['escuro', C, 0, 1.15, 0, 9, 0.4, 1.7], ['azul', C, 3.7, 2.35, 0, 2, 2.3, 2.6], ['vidro', C, 4.1, 2.85, 0, 1.3, 0.95, 2.64],
+    ['luz', C, 4.72, 1.6, 0.9, 0.08, 0.3, 0.4], ['luz', C, 4.72, 1.6, -0.9, 0.08, 0.3, 0.4], ['aco', C, -4.2, 2.6, 0, 0.3, 2.4, 1.6], ['aco', C, -5.1, 2, 0, 1.8, 0.15, 0.7, 0, 0, 0.6]
+  ), 17, 20, 0.08, 1.3);
+  const tambor = peca(['branco', R, 0, 0, 0, 1.55, 1.55, 1.9], ['branco', R, 0, 1.8, 0, 0.7, 1.55, 1.7], ['branco', R, 0, -1.55, 0, 1.55, 0.85, 1.2],
+    ...[0, 1, 2, 3].map((i) => ['azul', C, Math.cos(i * Q) * 1.5, 0, Math.sin(i * Q) * 1.5, 0.35, 1.9, 0.35, 0, i * Q, 0]));
+  const eixo = new Group();
+  eixo.position.set(-0.8, 3.05, 0); eixo.rotation.z = 1.32;
+  eixo.add(tambor); betoneira.add(eixo);
+
+  /* Camião de terras, em viagem pela frente da obra */
+  const camiao = por(obra, peca(
+    ...rodas([-2.6, -1.1, 2.7], 2.3, 0.75), ['escuro', C, 0, 1.15, 0, 7.4, 0.4, 1.6], ['laranja', C, 2.9, 2.4, 0, 1.9, 2.3, 2.5], ['vidro', C, 3.3, 2.9, 0, 1.2, 0.95, 2.54],
+    ['amarelo', C, -1.3, 1.75, 0, 5, 0.3, 2.7], ['amarelo', C, -1.3, 2.5, 1.3, 5, 1.5, 0.15], ['amarelo', C, -1.3, 2.5, -1.3, 5, 1.5, 0.15], ['amarelo', C, 1.2, 2.7, 0, 0.2, 1.9, 2.7], ['amarelo', C, -3.8, 2.4, 0, 0.2, 1.2, 2.7],
+    ['terra', E, -0.7, 2.4, 0, 1.25], ['terra', E, -2.2, 2.3, 0, 1.2], ['luz', C, 3.87, 1.6, 0.85, 0.08, 0.3, 0.4], ['luz', C, 3.87, 1.6, -0.85, 0.08, 0.3, 0.4], ['farol', C, -3.92, 1.5, 0.9, 0.08, 0.25, 0.35], ['farol', C, -3.92, 1.5, -0.9, 0.08, 0.25, 0.35]
+  ), 0, 30, 0, 1.25);
+
+  /* Contentores do estaleiro */
+  const contentor = (y, x, cor) => [
+    [cor, C, x, y + 1.4, 0, 7.4, 2.7, 3], ['escuro', C, x, y + 2.8, 0, 7.5, 0.14, 3.1], ['escuro', C, x, y + 0.05, 0, 7.5, 0.14, 3.1],
+    ['luz', C, x - 1.9, y + 1.7, 1.52, 1.5, 1, 0.05], ['luz', C, x + 0.3, y + 1.7, 1.52, 1.5, 1, 0.05], ['escuro', C, x + 2.4, y + 1.2, 1.52, 1, 2.1, 0.05]
+  ];
+  por(obra, peca(...contentor(0, 0, 'branco'), ...contentor(2.95, 0, 'azul'), ['aco', C, -4.4, 1.6, 1.2, 0.9, 0.12, 4.4, 0.75]), -25, 13, -0.4, 1.2);
+
+  /* Materiais, terra e barreiras */
+  por(obra, peca(
+    ...[0, 1, 2, 3, 4].map((i) => ['aco', R, 0, 0.3 + (i > 2 ? 0.45 : 0), (i > 2 ? i - 3.5 : i - 1) * 0.55, 0.26, 0.26, 7, 0, 0, Q]),
+    ['madeira', C, 0, 0.35, 3, 3, 0.7, 1.8], ['madeira', C, 0.2, 1, 3, 2.7, 0.5, 1.7], ['tijolo', C, 5.6, 0.7, 0.4, 1.9, 1.4, 1.7], ['tijolo', C, 5.6, 0.6, 2.7, 1.9, 1.2, 1.7], ['madeira', C, 5.6, 0.05, 1.5, 2.2, 0.14, 4.6]
+  ), 2, 17, 0.1, 1.15);
+  por(obra, peca(['terra', R, 0, 0.9, 0, 0.5, 3.4, 1.9], ['terra', R, 2.4, 0.6, 0.8, 0.3, 2.4, 1.3], ['terra', R, -2.3, 0.45, 0.6, 0.3, 2, 1]), -1.5, 24.5, 0.4, 1.1);
+  const barreiras = [];
+  for (let i = 0; i < 17; i++) barreiras.push([i % 2 ? 'branco' : 'laranja', C, i * 3.1, 0.55, 0, 2.7, 1.1, 0.45], ['escuro', C, i * 3.1, 0.12, 0, 2.8, 0.24, 0.8]);
+  por(obra, peca(...barreiras), -21, 35, 0, 1);
+
+  /* Trabalhadores */
+  const pessoa = (x, z) => [
+    ['escuro', C, x - 0.14, 0.45, z, 0.2, 0.9, 0.24], ['escuro', C, x + 0.14, 0.45, z, 0.2, 0.9, 0.24], ['laranja', C, x, 1.22, z, 0.58, 0.72, 0.34],
+    ['laranja', C, x - 0.38, 1.18, z, 0.16, 0.7, 0.2], ['laranja', C, x + 0.38, 1.18, z, 0.16, 0.7, 0.2], ['pele', E, x, 1.72, z, 0.17], ['branco', E, x, 1.82, z, 0.2]
+  ];
+  por(obra, peca(...pessoa(0, 0), ...pessoa(1.3, 0.5), ...pessoa(8, 1.2), ...pessoa(-14, 0.4), ...pessoa(17.5, 2.2), ...pessoa(18.8, 1.6)), 6, 23.5, 0, 1.45);
+
+  /* Torres de iluminação */
+  const holofotes = [[-27, 25], [27, 15]].map(([x, z]) => {
+    por(obra, peca(['aco', R, 0, 4.5, 0, 0.12, 0.16, 9], ['escuro', C, 0, 0.5, 0, 2, 1, 1.4], ['escuro', C, 0, 9.1, 0, 2.4, 0.9, 0.3], ['luz', C, -0.6, 9.1, 0.18, 0.9, 0.65, 0.1], ['luz', C, 0.6, 9.1, 0.18, 0.9, 0.65, 0.1]), x, z, 0.3);
+    const p = new PointLight('#ffdca6', 0, 34, 1.5);
+    p.position.set(x + 1, 9, z + 3.5);
+    edificio.add(p);
+    return p;
+  });
+
+  /* No fim, o estaleiro dá lugar a árvores */
+  [[-20, 18], [-12, 24], [-3, 19], [6, 25], [15, 19], [24, 24], [-22, 4], [33, 17]].forEach(([x, z], i) => {
+    por(jardim, peca(['madeira', R, 0, 1.2, 0, 0.16, 0.24, 2.4], ['copa', E, 0, 3.6, 0, 1.7], ['copa', E, 0.8, 2.9, 0.5, 1.1], ['copa', E, -0.7, 3, -0.4, 1.2]), x, z, i, 0.95 + acaso() * 0.45);
+  });
+
+  const degrau = (a, b, x) => { const u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
+  function moverEstaleiro() {
+    const n = estado.nivel, t = estado.t;
+    obra.forEach((g, i) => {
+      const s = degrau(0.05 + i * 0.012, 0.13 + i * 0.012, n) * (1 - degrau(0.9, 0.97, n));
+      g.visible = s > 0.01;
+      g.scale.setScalar(Math.max(0.01, s * g.userData.escala));
+    });
+    jardim.forEach((g, i) => {
+      const s = degrau(0.93 + i * 0.004, 0.965 + i * 0.004, n);
+      g.visible = s > 0.01;
+      g.scale.setScalar(Math.max(0.01, s * g.userData.escala));
+    });
+    terreno.material.opacity = degrau(0.03, 0.14, n);
+    terreno.material.color.copy(corTerra).lerp(corPraca, degrau(0.88, 0.97, n));
+    const acesas = degrau(0.12, 0.22, n) * (1 - degrau(0.88, 0.96, n));
+    holofotes.forEach((p) => { p.intensity = 330 * acesas; });
+
+    /* A grua sai quando a obra acaba */
+    grua.forEach((g, i) => { g.material.opacity = (0.6 + i * 0.25) * (1 - degrau(0.9, 0.97, n)); });
+
+    torre.rotation.y = -0.35 + Math.sin(t * 0.35) * 0.55;
+    lanco.rotation.z = -0.06 + Math.sin(t * 0.7) * 0.14;
+    braco.rotation.z = 0.1 + Math.sin(t * 0.7 + 1.1) * 0.35;
+    balde.rotation.z = Math.sin(t * 0.7 + 2) * 0.5;
+    tambor.rotation.y = t * 1.3;
+    /* Vai e vem com marcha-atrás, sempre virado para a direita */
+    camiao.position.x = 3 + Math.sin(t * 0.17) * 17;
+  }
+
   /* Nuvem de pontos do levantamento, a subir do modelo */
   const np = 1500, pp = new Float32Array(np * 3), base = [];
   for (let i = 0; i < np; i++) {
@@ -247,10 +410,11 @@ function iniciar(palco) {
   edificio.add(nuvem);
 
   /* ---------- Estado ---------- */
-  const estado = { nivel: calmo ? alvoCursor() : 0, alvo: alvoCursor(), giro: 0, giroAlvo: 0, incl: 0, inclAlvo: 0, t: 0 };
-  function alvoCursor() { return (cursor ? Number(cursor.value) : 62) / 100; }
+  const REPOUSO = 0.62; /* meio digital, meio construído */
+  const tatil = matchMedia('(hover: none)').matches;
+  const estado = { nivel: calmo ? REPOUSO : 0, alvo: REPOUSO, giro: 0, giroAlvo: 0, incl: 0, inclAlvo: 0, t: 0 };
 
-  let sombraEm = -1;
+  let sombraEm = -1, quadro = 0;
   function aplicar() {
     const y = estado.nivel * (alto + 5) - 0.3;
     pEstrutura.constant = y;
@@ -271,7 +435,9 @@ function iniciar(palco) {
     gp.attributes.position.needsUpdate = true;
     nuvem.material.opacity = 0.8 * Math.min(1, (1 - estado.nivel) * 5);
     lanca.rotation.y = -0.25 + Math.sin(estado.t * 0.16) * 0.45;
-    if (Math.abs(estado.nivel - sombraEm) > 0.0005) { sombraEm = estado.nivel; render.shadowMap.needsUpdate = true; }
+    moverEstaleiro();
+    /* As sombras pesam: atualizam-se em um de cada três quadros, ou logo que a obra avança */
+    if (Math.abs(estado.nivel - sombraEm) > 0.0005 || quadro++ % 3 === 0) { sombraEm = estado.nivel; render.shadowMap.needsUpdate = true; }
   }
 
   const foco = new Vector3();
@@ -296,10 +462,10 @@ function iniciar(palco) {
       texto.selectNodeContents(hero.querySelector('.h1-brand'));
       const fim = texto.getBoundingClientRect().right - palco.getBoundingClientRect().left + 24;
       const livre = Math.min(W - fim - 24, 760);
-      const larguraEdificio = 62;
-      dist = Math.max(176, H * larguraEdificio / (2 * Math.tan(camara.fov * Math.PI / 360) * livre));
+      const larguraEdificio = 66;
+      dist = Math.max(182, H * larguraEdificio / (2 * Math.tan(camara.fov * Math.PI / 360) * livre));
       dx = -(fim + livre / 2 - W / 2);
-      dy = H * 0.055;
+      dy = H * 0.07;
     }
     camara.userData.dist = dist;
     camara.setViewOffset(W, H, dx, dy, W, H);
@@ -308,7 +474,7 @@ function iniciar(palco) {
   }
 
   function desenhar() {
-    const a = -0.62 + estado.giro, dist = camara.userData.dist, alt = 0.1 + estado.incl;
+    const a = -0.62 + estado.giro, dist = camara.userData.dist, alt = 0.2 + estado.incl;
     foco.set(camara.userData.estreito ? 11 : 9, alto * 0.47, 0);
     camara.position.set(foco.x + Math.sin(a) * dist * Math.cos(alt), foco.y + Math.sin(alt) * dist, Math.cos(a) * dist * Math.cos(alt));
     camara.lookAt(foco);
@@ -317,24 +483,28 @@ function iniciar(palco) {
   }
 
   /* ---------- Interação ---------- */
-  hero.addEventListener('pointermove', (e) => {
-    if (e.pointerType === 'touch') return;
+  /* Da esquerda para a direita o edifício constrói-se e roda; em cima e em baixo
+     muda a inclinação. Com o dedo, só o arrastar na horizontal conta: na vertical
+     a página desloca-se como sempre. */
+  function seguir(e) {
     const r = hero.getBoundingClientRect();
-    estado.giroAlvo = ((e.clientX - r.left) / r.width - 0.5) * -0.75;
-    estado.inclAlvo = ((e.clientY - r.top) / r.height - 0.5) * 0.16;
-    if (calmo) { estado.giro = estado.giroAlvo; estado.incl = estado.inclAlvo; desenhar(); }
-  });
-  hero.addEventListener('pointerleave', () => { estado.giroAlvo = estado.inclAlvo = 0; });
-  if (cursor) {
-    const mover = () => {
-      cursor.style.setProperty('--valor', cursor.value + '%');
-      estado.alvo = alvoCursor();
-      estado.mexeu = true;
-      if (calmo) { estado.nivel = estado.alvo; desenhar(); }
-    };
-    cursor.addEventListener('input', mover);
-    cursor.style.setProperty('--valor', cursor.value + '%');
+    const x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+    estado.alvo = Math.min(1, Math.max(0.03, (x - 0.08) / 0.8));
+    estado.giroAlvo = (x - 0.5) * -0.6;
+    estado.inclAlvo = (y - 0.5) * 0.2;
+    estado.comando = true;
+    if (calmo) { estado.nivel = estado.alvo; estado.giro = estado.giroAlvo; estado.incl = estado.inclAlvo; desenhar(); }
   }
+  function largar() {
+    estado.comando = false;
+    estado.alvo = REPOUSO;
+    estado.giroAlvo = estado.inclAlvo = 0;
+    if (calmo) { estado.nivel = REPOUSO; estado.giro = estado.incl = 0; desenhar(); }
+  }
+  hero.style.touchAction = 'pan-y';
+  hero.addEventListener('pointermove', seguir);
+  hero.addEventListener('pointerleave', largar);
+  hero.addEventListener('pointercancel', largar);
 
   let visivel = true, pedido = 0, antes = 0;
   function passo(agora) {
@@ -342,7 +512,9 @@ function iniciar(palco) {
     const dt = Math.min(0.05, (agora - antes) / 1000 || 0.016);
     antes = agora;
     estado.t += dt;
-    const suave = 1 - Math.exp(-dt * (estado.mexeu ? 7 : 1.5));
+    /* Sem rato, o edifício constrói-se e volta ao modelo digital sozinho */
+    if (tatil && !estado.comando) estado.alvo = 0.55 - 0.47 * Math.cos(estado.t * 0.45);
+    const suave = 1 - Math.exp(-dt * (estado.comando ? 4.5 : 1.5));
     estado.nivel += (estado.alvo - estado.nivel) * suave;
     estado.giro += (estado.giroAlvo + Math.sin(estado.t * 0.22) * 0.07 - estado.giro) * (1 - Math.exp(-dt * 3));
     estado.incl += (estado.inclAlvo - estado.incl) * (1 - Math.exp(-dt * 3));

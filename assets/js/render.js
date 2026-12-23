@@ -284,7 +284,9 @@
       lista
         .map(
           (f) => `<article class="teacher reveal">
-            <img class="teacher-photo" src="${esc(caminho(f.foto))}" alt="" width="400" height="400" loading="lazy" />
+            <div class="teacher-foto"${f.zoom ? ` style="--zoom: ${esc(f.zoom)}; --foco: ${esc(f.foco || '50% 0%')}"` : ''}>
+              <img class="teacher-photo" src="${esc(caminho(f.foto))}" alt="" width="400" height="400" loading="lazy" />
+            </div>
             <div class="teacher-body">
               <h3>${esc(f.nome)}</h3>
               ${f.cargo ? `<p class="teacher-role">${esc(f.cargo)}</p>` : ''}

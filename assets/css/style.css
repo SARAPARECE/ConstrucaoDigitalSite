@@ -535,7 +535,7 @@ p {
   overflow: hidden;
   display: flex;
   align-items: center;
-  min-height: clamp(560px, calc(100vh - 76px - 90px), 760px);
+  min-height: clamp(420px, calc(100svh - 77px - var(--faixa)), 800px);
   background:
     radial-gradient(900px 480px at 85% 10%, rgba(0, 167, 225, 0.22), transparent 60%),
     radial-gradient(700px 420px at 10% 100%, rgba(13, 40, 194, 0.35), transparent 60%),
@@ -2004,7 +2004,7 @@ p {
 /* Ecrãs baixos: hero mais compacto para os números caberem sem scroll */
 @media (min-width: 601px) and (max-height: 860px) {
   .hero {
-    min-height: max(440px, calc(100vh - 76px - 130px));
+    min-height: max(420px, calc(100svh - 77px - var(--faixa)));
     padding: 1.8rem 0 4.6rem;
   }
 
@@ -3118,6 +3118,41 @@ p {
   }
 }
 
+/* No computador, a imagem e a faixa dos números enchem juntas o ecrã, seja qual for a altura dele */
+.hero {
+  --faixa: 108px;
+}
+
+@media (min-width: 861px) {
+  .stats-band {
+    display: flex;
+    align-items: center;
+    min-height: 108px;
+    padding: 0.4rem 0 0.8rem;
+  }
+
+  .stat {
+    display: flex;
+    align-items: center;
+    gap: 1.1rem;
+    padding-block: 0;
+  }
+
+  .stat strong {
+    font-size: clamp(2.2rem, 3.2vw, 2.9rem);
+  }
+
+  .stat strong::after {
+    height: 3px;
+    margin: 0.55rem 0 0;
+  }
+
+  .stat span {
+    max-width: 24ch;
+    line-height: 1.35;
+  }
+}
+
 /* Entradas mais vivas: os cartões sobem um a seguir ao outro e as imagens aproximam-se */
 .reveal {
   transform: translateY(34px);
@@ -3167,7 +3202,7 @@ p {
   animation-delay: 0.34s;
 }
 
-/* Título da página inicial: "Construção" sobe, "Digital" desenha-se a traço e depois enche */
+/* Título da página inicial: as linhas sobem uma a seguir à outra */
 @keyframes subir-linha {
   from {
     clip-path: inset(0 0 100% 0);
@@ -3176,25 +3211,6 @@ p {
 
   to {
     clip-path: inset(-25% -5% -25% -5%);
-  }
-}
-
-@keyframes desenhar-linha {
-  0% {
-    clip-path: inset(-25% 100% -25% 0);
-    color: transparent;
-    -webkit-text-stroke: 2px var(--cyan);
-  }
-
-  60% {
-    clip-path: inset(-25% -5% -25% 0);
-    color: transparent;
-    -webkit-text-stroke: 2px var(--cyan);
-  }
-
-  100% {
-    clip-path: inset(-25% -5% -25% 0);
-    -webkit-text-stroke: 0 var(--cyan);
   }
 }
 
@@ -3208,19 +3224,19 @@ p {
 }
 
 .hero:not(.hero-sm) .h1-accent {
-  animation: desenhar-linha 1.5s 0.6s ease-out backwards;
+  animation: subir-linha 0.8s 0.38s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
 }
 
 .hero:not(.hero-sm) .h1-tail {
-  animation: entrar 0.7s 1.3s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+  animation: entrar 0.7s 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
 }
 
 .hero:not(.hero-sm) .hero-copy > .lead {
-  animation-delay: 1.45s;
+  animation-delay: 0.85s;
 }
 
 .hero:not(.hero-sm) .hero-copy > .hero-actions {
-  animation-delay: 1.65s;
+  animation-delay: 1s;
 }
 
 /* O traço por baixo de cada número desenha-se quando a faixa aparece */

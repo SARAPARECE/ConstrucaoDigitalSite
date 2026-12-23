@@ -5,7 +5,7 @@ window.CONTEUDO = window.CONTEUDO || {};
 window.CONTEUDO.parceiros = [
   {
     nome: 'SECClasS',
-    logo: 'https://secclass.pt/wp-content/uploads/2020/11/SECClasS-Logo-Website.png',
+    logo: 'assets/logos/secclass.svg',
     link: 'https://secclass.pt/'
   },
   {

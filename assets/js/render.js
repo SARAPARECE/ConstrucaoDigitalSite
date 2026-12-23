@@ -490,7 +490,7 @@
       ? `name="${esc(config.mailchimpConsentimento || 'consentimento')}" value="Y"`
       : `name="consentimento" value="${esc(config.consentimento)}"`;
 
-    return `<form class="formulario formulario-novidades" action="${esc(destino)}" method="post">
+    return `<form class="formulario formulario-novidades" action="${esc(destino)}" method="post" data-obrigado="${esc(caminho(config.obrigado))}">
         ${
           mailchimp
             ? `<div style="position:absolute;left:-5000px" aria-hidden="true"><input type="text" name="${esc(armadilha)}" tabindex="-1" value="" autocomplete="off" /></div>`
@@ -514,6 +514,7 @@
         <div class="campo campo-largo">
           <button class="btn btn-primary btn-lg" type="submit">Inscrever-me <i class="ico ico-arrow" aria-hidden="true"></i></button>
           <p class="novidades-privacidade"><a href="${esc(caminho(config.privacidade))}">Como tratamos os teus dados</a></p>
+          <p class="form-nota" role="status"></p>
         </div>
       </form>`;
   }

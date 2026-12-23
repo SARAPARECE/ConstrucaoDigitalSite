@@ -3,16 +3,18 @@
 Uso: python cena.py PASTA QUADROS LARGURA AMOSTRAS [indices...]
 Precisa do pacote bpy (Blender como módulo do Python).
 """
+import json
 import math
 import os
 import random
 import sys
 
 import bpy
+from bpy_extras.object_utils import world_to_camera_view
 from mathutils import Matrix, Vector
 
+# PASTA IMAGENS_DO_CICLO LARGURA AMOSTRAS digital|obra|pronto|ciclo [indices]
 PASTA, N, LARG, AMOSTRAS = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), int(sys.argv[4])
-INDICES = [int(i) for i in sys.argv[5:]] or list(range(N))
 ASPETO = 2.2
 FUNDO = os.environ.get('FUNDO', 'cidade')
 os.makedirs(PASTA, exist_ok=True)
@@ -468,6 +470,8 @@ for i, (parede, passo, andar, acesas) in enumerate((((.30, .27, .23), 2.6, 3.1, 
 
 CHAO_OBRA, CHAO_FIM = chao('chao-obra', False), chao('chao-fim', True)
 COL = None
+MOVEIS = []
+OBRAS = ((-122, 146, 50), (-38, 198, 58), (118, 198, 60), (-210, 265, 64), (190, 265, 56))
 
 
 # ---------------------------------------------------------------- edifício
@@ -489,9 +493,10 @@ def linhas_caixa(M, mat, x, y, z, a, b, c, r):
             M.tubo(mat, (X[0], j, k), (X[1], j, k), r)
 
 
-def edificio(nivel):
-    H = nivel * (ALTO + 5) - .3          # até onde vai a estrutura
-    HF = 1e3 if nivel > .955 else H - PISO * 3.3   # até onde vai a fachada
+def edificio(estado):
+    """estado: 'digital' (só linhas), 'obra' (estrutura e andaime) ou 'pronto'."""
+    H = -.3 if estado == 'digital' else ALTO + 3   # até onde vai a estrutura
+    HF = 1e3 if estado == 'pronto' else -1          # até onde vai a fachada
     M, V = Molde(), Molde()
     ac = random.Random(5)
     y0 = -LY / 2
@@ -546,9 +551,9 @@ def edificio(nivel):
             em_obra = not fachada and z + PISO <= H
             if em_obra:
                 # escoras, guarda-corpos e luzes de obra
-                if f >= topo - 2:
+                if f:
                     for i in range(int(w / 1.4)):
-                        for k in range(8):
+                        for k in range(3):
                             M.tubo('andaime', (x0 + .7 + i * 1.4, y0 + .8 + k * 2.9, z), (x0 + .7 + i * 1.4, y0 + .8 + k * 2.9, z + PISO - .34), .03)
                 for i in range(nx):
                     if ac.random() < .55:
@@ -621,21 +626,16 @@ def edificio(nivel):
                         M.caixa('lampada', xx - lado * 2.4, y0 + (s + .5) * VAO, z + PISO - .58, .22, 1.8, .05)
                 M.caixa('parede', xx - lado * 5, 5, z + PISO / 2, .12, 11, PISO - .4)
         zt = np * PISO
-        if zt <= HF - .5 or nivel > .955:
+        if estado == 'pronto':
             M.caixa('painel', xc, y0 - .4, zt + .35, w + 1.1, .4, 1.1, .04)
             for lado in (-1, 1):
                 M.caixa('painel', x0 - .4 if lado < 0 else x0 + w + .4, 0, zt + .35, .4, LY + 1.1, 1.1, .04)
             M.caixa('painel', xc + 2, 3, zt + 1.7, 9, 8, 3, .05)
             for i in range(4):
                 M.caixa('aco', x0 + 4 + i * 3.2, -2, zt + .9, 2.2, 1.8, 1.4, .06)
-    if -.1 < H < ALTO + 1 and nivel < .955:
-        a, b = LX / 2 + 1.4, LY / 2 + 1.4
-        for p, q in (((-a, -b), (a, -b)), ((a, -b), (a, b)), ((-a, b), (a, b)), ((-a, -b), (-a, b))):
-            M.tubo('laser', (*p, H), (*q, H), .05)
-
     # andaime no lado esquerdo e na ponta da frente
-    if .1 < nivel < .93:
-        ht = min(ALTO, max(0, H - 1))
+    if estado == 'obra':
+        ht = ALTO
         n = int(ht // 2)
         for d in (1.3, 2.4):
             for k in range(11):
@@ -660,7 +660,7 @@ def roda(M, x, y, r, larg=.5):
     M.tubo('aco', (x, y + s * larg * .5, r), (x, y + s * larg * .66, r), r * .2, n=10)
 
 
-def escavadora(M, t):
+def escavadora(M, w):
     for s in (-1, 1):
         y = s * 1.25
         cont = [(math.cos(a) * .46 + (1.75 if math.cos(a) > 0 else -1.75), .48 + math.sin(a) * .46) for a in [math.pi * 2 * i / 28 for i in range(28)]]
@@ -674,7 +674,7 @@ def escavadora(M, t):
             M.tubo('aco', (x, y - .34, .48), (x, y + .34, .48), .3, n=16)
     M.caixa('cat', 0, 0, .75, 2.4, 1.9, .5, .08)
     M.tubo('preto', (0, 0, .95), (0, 0, 1.2), .75, n=24)
-    U = M.em(rz=-.5 + math.sin(t * 5) * .6)
+    U = M.em(rz=-.5 + math.sin(w) * .75)
     U.perfil('cat', [(-2.65, 1.25), (-2.75, 1.6), (-2.6, 2.35), (-2.2, 2.5), (-.4, 2.5), (-.2, 2.05), (1.35, 1.95), (1.45, 1.25)], .0, 2.75)
     U.perfil('preto', [(-2.85, 1.3), (-2.95, 1.6), (-2.8, 2.2), (-2.4, 2.3), (-2.4, 1.3)], 0, 2.55)
     for i in range(6):
@@ -690,7 +690,7 @@ def escavadora(M, t):
     U.caixa('cat', .3, .85, 3.36, 1.5, 1.1, .1, .04)
     U.caixa('preto', .2, .85, 2.3, .5, .5, .7, .1)
     # lança
-    e = .1 + math.sin(t * 7) * .13
+    e = .1 + math.sin(2 * w) * .15
     B = U.em(1.0, -.25, 1.75, ry=-e)
     B.perfil('cat', [(-.15, -.2), (.4, .5), (2.3, 1.95), (2.9, 2.1), (5.4, 1.05), (5.5, .8), (5.25, .7), (2.8, 1.45), (2.4, 1.3), (.6, -.1), (.1, -.35)], 0, .5)
     for y in (-.36, .36):
@@ -698,10 +698,10 @@ def escavadora(M, t):
         B.tubo('aco', (1.3, y, .35), (2.2, y, 1.35), .06, n=10)
     B.tubo('preto', (2.6, 0, 2.3), (3.9, 0, 2.15), .1, n=10)
     B.tubo('aco', (3.9, 0, 2.15), (5.35, 0, 1.75), .055, n=10)
-    S = B.em(5.35, 0, .9, ry=.35 + math.sin(t * 7 + 1) * .3)
+    S = B.em(5.35, 0, .9, ry=.35 + math.sin(2 * w + 1) * .3)
     S.perfil('cat', [(-.1, .85), (.25, .9), (.35, 0), (.2, -2.6), (-.1, -2.65), (-.28, -.1)], 0, .4)
     S.tubo('aco', (.42, 0, .3), (.4, 0, -1.9), .07, n=10)
-    K = S.em(.03, 0, -2.6, ry=.5 + math.sin(t * 7 + 2) * .4)
+    K = S.em(.03, 0, -2.6, ry=.5 + math.sin(2 * w + 2) * .4)
     K.perfil('caixacarga', [(.3, .1), (-.3, .12), (-.95, -.3), (-1.1, -.85), (-.8, -1.25), (-.35, -1.3), (-.3, -1.22), (-.72, -1.12), (-.95, -.8), (-.8, -.4), (.1, -.1)], 0, 1.15)
     for y in (-.57, .57):
         K.perfil('caixacarga', [(.3, .1), (-.3, .12), (-.95, -.3), (-1.1, -.85), (-.8, -1.25), (-.35, -1.3), (.15, -.3)], y, .05)
@@ -749,7 +749,7 @@ def camiao(M):
         M.esfera('terra', x, 0, 2.75, r * 1.25, r * .62, 14)
 
 
-def betoneira(M, t):
+def betoneira(M, w):
     chassis(M, -4.4, 3.6, [-3.2, -1.85, 2.75])
     cabine_camiao(M, 1.95)
     T = M.em(-1.5, 0, 2.45, ry=-math.pi / 2 + .24)
@@ -771,7 +771,7 @@ def betoneira(M, t):
             def pt(u):
                 z = -1.9 + u * 3.6
                 r = 1.225 - .18 * abs(u - .5) ** 2 * 4
-                a = u * 5.2 + s * 2.094 + t * 14
+                a = u * 5.2 + s * 2.094 + 3 * w
                 return (math.cos(a) * r, math.sin(a) * r, z)
             T.tubo('contentor2', pt(i / 26), pt((i + 1) / 26), .055)
     for s in (-1, 1):
@@ -857,7 +857,7 @@ def grua(M, X=None, Y=None, ht=62):
     return X, Y, ht
 
 
-def lanca_grua(M, t, digital=False):
+def lanca_grua(M, w):
     for j in range(-8, 26):
         x, x2 = j * 1.7, (j + 1) * 1.7
         for s in (-.6, .6):
@@ -874,7 +874,7 @@ def lanca_grua(M, t, digital=False):
         M.tubo('grua', (.6, s, 0), (0, 0, 7), .07)
     M.tubo('aco', (0, 0, 7), (30, 0, 1.3), .03)
     M.tubo('aco', (0, 0, 7), (-12, 0, 1.3), .03)
-    x = 21 + math.sin(t * 6) * 3
+    x = 21 + math.sin(w) * 5
     M.caixa('preto', x, 0, -.2, 1.4, 1.2, .3)
     for s in (-.2, .2):
         M.tubo('preto', (x + s, 0, 0), (x + s, 0, -5), .022)
@@ -883,13 +883,6 @@ def lanca_grua(M, t, digital=False):
         M.tubo('preto', (x, 0, -5.5), (x + a, 0, -7.2), .02)
     M.esfera('farolim', 0, 0, 7.3, .38, .38)
     M.esfera('farolim', 43.5, 0, .5, .3, .3)
-    if digital:   # em vez de varões, a grua traz uma peça do modelo
-        k = [(a, b, c) for a in (-1.9, 1.9) for b in (-1.4, 1.4) for c in (-10.6, -7.2)]
-        for a in range(8):
-            for b in range(a + 1, 8):
-                if sum(p != q for p, q in zip(k[a], k[b])) == 1:
-                    M.tubo('laser', (x + k[a][0], *k[a][1:]), (x + k[b][0], *k[b][1:]), .09, n=6)
-        return
     for i in range(6):
         M.tubo('ferrugem', (x - 3, -.3 + i * .12, -7.3), (x + 3, -.3 + i * .12, -7.3), .05)
 
@@ -915,15 +908,50 @@ def arvore(M, sem):
             M.malha('folha' if r.random() < .6 else 'folha2', [p - u, p - w, p + u, p + w], [(0, 1, 2, 3)])
 
 
-def estaleiro(nivel, t):
+GRUA = 68
+FILA_CARROS = ('cabine', 'plasticov', 'azul', 'preto')
+
+
+def movel(nome, liso=False):
+    """Um molde que se desfaz e volta a fazer em cada imagem."""
+    m = Molde()
+    MOVEIS.append((nome, m, liso))
+    return m
+
+
+def movimento(u):
+    """Tudo o que mexe. Um ciclo de u = 0 a 1 acaba como começou."""
+    w = 2 * math.pi * u
+    MOVEIS.clear()
+    escavadora(movel('escavadora', True).em(-10.5, -21, 0, rz=.25, s=1.12), w)
+    betoneira(movel('betoneira', True).em(19, -17.5, 0, rz=.06, s=1.08), w)
+    camiao(movel('camiao', True).em(4 + math.sin(w) * 9, -29.5, 0, rz=.02, s=1.08))
+    lanca_grua(movel('grua').em(-LX / 2 + 4, LY / 2 + 5, GRUA, rz=-.35 + .5 * math.sin(w)), w)
+    drone(movel('drone', True).em(52 + 13 * math.cos(w), -14, 37 + 5 * math.sin(2 * w), rz=w + 1.6, s=1.7))
+    # trabalhadores: uns andam às voltas, outros ficam no sítio a mexer os braços
+    for i, (x, y, raio) in enumerate(((-6, -26, 1.6), (3.5, -21.5, 0), (12.5, -24.5, 2.2), (25, -21, 0), (26.2, -21.4, 0), (-17.5, -21, 1.3), (17, -27, 0), (33, -26, 2))):
+        g = (1 if i % 2 else -1) * w + i
+        anda = .3 * math.sin((9 if raio else 0) * w + i) or .14
+        M = movel(f'pessoa{i}', True)
+        dir_ = g + (math.pi / 2 if i % 2 else -math.pi / 2)
+        pessoa(M.em(x + math.cos(g) * raio, y + math.sin(g) * raio, 0, rz=dir_ if raio else i * 1.3 + .25 * math.sin(w + i)), anda, .3 + .5 * math.sin((9 if raio else 4) * w + i))
+    # as gruas da cidade, cada uma a rodar para seu lado
+    for i, (ox, oy, ht) in enumerate(OBRAS):
+        lanca_grua(movel(f'grua{i}').em(ox, oy, ht, rz=i * 2.1 + (1 if i % 2 else -1) * (.7 + .15 * (i % 3)) * math.sin(w + i)), w + i)
+    # cada carro acaba no lugar do que ia dois à frente, que é da mesma cor
+    for i in range(16):
+        v = 1 if i % 2 else -1
+        x = v * ((i // 2 * 65 + u * 130) % 520 - 260) + 40
+        carro(movel('carros').em(x, 64 - v * 3.4, .02, rz=0 if v > 0 else math.pi), FILA_CARROS[(i // 2) % 2 + (i % 2) * 2])
+    for i in range(4):
+        y = (i * 37.5 + u * 75) % 150 - 95
+        carro(movel('carros-rua').em(-66.5, y, .02, rz=math.pi / 2), FILA_CARROS[i % 2 * 2])
+
+
+def estaleiro():
     M = Molde()
-    escavadora(M.em(-10.5, -21, 0, rz=.25, s=1.12), t)
-    betoneira(M.em(19, -17.5, 0, rz=.06, s=1.08), t)
-    camiao(M.em(-1 + (nivel - .5) * 26, -29.5, 0, rz=.02, s=1.08))
     contentores(M.em(-26.5, -17, 0, rz=.42))
-    X, Y, ht = grua(M)
-    lanca_grua(M.em(X, Y, ht, rz=1.5 - t * 3.6), t, True)
-    drone(M.em(-24 + 40 * t, -22, 27 + 6 * math.sin(t * 9), rz=t * 3, s=1.5))
+    grua(M, ht=GRUA)
     r = random.Random(3)
     # montes de terra
     for x, y, a, h in ((-4.5, -20, 3.6, 1.9), (-1.8, -21.5, 2.6, 1.3), (34, -19, 4, 2.0)):
@@ -971,8 +999,6 @@ def estaleiro(nivel, t):
             for dz in (0, .5):
                 M.caixa('preto', x + dx, y - .02, 8.4 + dz, .75, .2, .42, .04)
                 M.caixa('foco', x + dx, y - .13, 8.4 + dz, .62, .02, .3)
-    for x, y, g in ((-6, -25.5, .4), (-5, -25.2, 2.7), (3.5, -20.5, 1.2), (12.5, -24, -2), (24.5, -20.5, 3.0), (25.4, -20.9, .2), (-17, -20, -.6), (16, -26, 1.7)):
-        pessoa(M.em(x, y, 0, rz=g), .16 + r.random() * .12)
     M.objetos('estaleiro', liso=True)
     for x, y in ((-19, -24), (30, -23)):
         luz = bpy.data.lights.new('holofote', 'SPOT')
@@ -1052,11 +1078,11 @@ def parque(pontos=None):
             COL.objects.link(ob)
 
 
-def cidade(t):
+def cidade():
     """Ruas e quarteirões à volta, mais baixos do que o edifício, com outras obras e gruas a rodar."""
     r = random.Random(12)
     M = Molde()
-    obras = ((-122, 146, 50), (-38, 198, 58), (62, 146, 46), (118, 198, 60), (-210, 265, 64), (190, 265, 56), (20, 345, 70))
+    obras = OBRAS
     for fila, y in enumerate((92, 140, 195, 260, 340, 440, 560)):
         x = -330 - y * .9
         while x < 620 + y * 1.3:
@@ -1098,7 +1124,6 @@ def cidade(t):
                         M.caixa('betaonovo', ox + 3.6 + a * 4.7, oy + b, p * 3.3 + 1.8, .4, .4, 3.1)
                 M.caixa('foco', ox + 6 + (p * 5) % 13, oy - 5, p * 3.3 + 3.05, 1.1, .16, .08)
         grua(M, ox, oy, ht)
-        lanca_grua(M.em(ox, oy, ht, rz=i * 2.1 + (1 if i % 2 else -1) * t * (2.6 + .5 * (i % 3))), t + i)
     # rua em frente aos prédios e rua do lado esquerdo
     M.caixa('passeio', 0, 54, .08, 1500, 4, .16)
     M.caixa('passeio', 0, 75, .08, 1500, 6, .16)
@@ -1109,14 +1134,6 @@ def cidade(t):
         M.caixa('capacete', -280 + i * 8, 64, .02, 3, .16, .02)
     for i in range(13):
         M.caixa('capacete', -70, -50 + i * 8, .02, .16, 3, .02)
-    cores = ('cabine', 'preto', 'plasticov', 'caixacarga', 'azul')
-    for i in range(16):
-        v = 1 if i % 2 else -1
-        x = (i * 53 + v * t * 230) % 520 - 270
-        carro(M.em(x, 64 - v * 3.4, .02, rz=0 if v > 0 else math.pi), cores[i % 5])
-    for i in range(5):
-        y = (i * 31 + t * 150) % 150 - 95
-        carro(M.em(-66.5, y, .02, rz=math.pi / 2), cores[(i + 2) % 5])
     postes = [(-230 + i * 20, 55.2) for i in range(26)] + [(-60.6, -44 + i * 20) for i in range(5)]
     for x, y in postes:
         M.tubo('caixilho', (x, y, 0), (x, y, 7), .07, n=6)
@@ -1141,15 +1158,15 @@ def me_de(mat, V, F):
     return me
 
 
-def fundo(nivel, t):
+def fundo(pronto):
     me = bpy.data.meshes.new('chao')
     me.from_pydata([(-900, -200, 0), (900, -200, 0), (900, 900, 0), (-900, 900, 0)], [], [(0, 1, 2, 3)])
-    me.materials.append(CHAO_FIM if nivel > .93 else CHAO_OBRA)
+    me.materials.append(CHAO_FIM if pronto else CHAO_OBRA)
     COL.objects.link(bpy.data.objects.new('chao', me))
     if FUNDO == 'parque':
         parque()
     elif FUNDO == 'cidade':
-        cidade(t)
+        cidade()
 
 
 # ---------------------------------------------------------------- luz e câmara
@@ -1158,6 +1175,8 @@ def preparar():
     s.render.engine = 'CYCLES'
     c = s.cycles
     c.samples = AMOSTRAS
+    c.seed = 7   # sempre igual, para as zonas paradas não tremerem
+    s.render.use_persistent_data = True
     c.use_adaptive_sampling = True
     c.adaptive_threshold = .03
     c.use_denoising = True
@@ -1166,7 +1185,7 @@ def preparar():
     c.max_bounces, c.diffuse_bounces, c.glossy_bounces, c.transparent_max_bounces = 5, 3, 3, 12
     c.sample_clamp_indirect = 4
     c.caustics_reflective = c.caustics_refractive = False
-    s.render.resolution_x, s.render.resolution_y = LARG, round(LARG / ASPETO)
+    s.render.resolution_x, s.render.resolution_y = LARG, 2 * round(LARG / ASPETO / 2)
     s.render.image_settings.file_format = 'PNG'
     s.view_settings.view_transform = 'AgX'
     s.view_settings.look = 'AgX - Medium High Contrast'
@@ -1265,38 +1284,114 @@ def preparar():
     return ob
 
 
-def quadro(i, cam):
+def coleccao(nome):
     global COL
-    if COL:
-        for o in list(COL.objects):
-            d = o.data
-            bpy.data.objects.remove(o)
-            if d.users == 0 or not d.use_fake_user:
-                (bpy.data.lights if isinstance(d, bpy.types.Light) else bpy.data.meshes).remove(d)
-        bpy.data.collections.remove(COL)
-    COL = bpy.data.collections.new('q')
+    COL = bpy.data.collections.new(nome)
     bpy.context.scene.collection.children.link(COL)
-    t = i / (N - 1)
-    nivel = t * .97 + .012 if t < .93 else 1
-    edificio(nivel)
-    fundo(nivel, t)
-    if .085 < nivel < .93:
-        estaleiro(nivel, t)
-    elif nivel >= .93:
-        jardim()
-    # câmara nivelada, como numa fotografia de arquitetura
-    a = math.radians(24 + 24 * t)
-    d = 128
-    alvo = Vector((7, 0, 0))
-    cam.location = (alvo.x - math.sin(a) * d, alvo.y - math.cos(a) * d, 19)
-    cam.rotation_euler = (math.pi / 2, 0, -a)
-    cam.data.shift_x, cam.data.shift_y = -.53, .17
-    s = bpy.context.scene
-    s.cycles.seed = i
-    s.render.filepath = os.path.join(PASTA, f'{i:03d}.png')
+    return COL
+
+
+def esvaziar(col):
+    for o in list(col.objects):
+        d = o.data
+        bpy.data.objects.remove(o)
+        if d.users == 0:
+            bpy.data.meshes.remove(d)
+
+
+def gravar(nome):
+    bpy.context.scene.render.filepath = os.path.join(PASTA, nome + '.png')
     bpy.ops.render.render(write_still=True)
 
 
-camara = preparar()
-for i in INDICES:
-    quadro(i, camara)
+def cena_parada(estado):
+    coleccao(estado)
+    edificio(estado)
+    fundo(estado == 'pronto')
+    if estado == 'obra':
+        estaleiro()
+    elif estado == 'digital':   # a grua já lá está, por trás do modelo
+        M = Molde()
+        grua(M, ht=GRUA)
+        M.objetos('mastro')
+    elif estado == 'pronto':
+        jardim()
+
+
+def zonas(col, cam):
+    """Retângulos da imagem onde há peças em movimento, em píxeis."""
+    s = bpy.context.scene
+    bpy.context.view_layer.update()
+    L, A = s.render.resolution_x, s.render.resolution_y
+    caixas = {}
+    for o in col.objects:
+        c = caixas.setdefault(o['grupo'], [9e9, 9e9, -9e9, -9e9])
+        for v in list(o.data.vertices)[::3]:
+            p = world_to_camera_view(s, cam, v.co)
+            if p.z > 0:
+                c[0], c[1], c[2], c[3] = min(c[0], p.x * L), min(c[1], p.y * A), max(c[2], p.x * L), max(c[3], p.y * A)
+    sai = []
+    for g, (a, b, c, d) in caixas.items():
+        m = 45 if g in ('escavadora', 'camiao', 'betoneira') else 14
+        q = [max(0, int(a - m)), max(0, int(b - m)), min(L, int(c + m)), min(A, int(d + m))]
+        if q[2] - q[0] > 4 and q[3] - q[1] > 4:
+            sai.append(q)
+    area = lambda q: (q[2] - q[0]) * (q[3] - q[1])
+    junto = True
+    while junto:
+        junto = False
+        for i in range(len(sai)):
+            for j in range(i):
+                p, q = sai[i], sai[j]
+                u = [min(p[0], q[0]), min(p[1], q[1]), max(p[2], q[2]), max(p[3], q[3])]
+                if area(u) < (area(p) + area(q)) * 1.15 + 6000:
+                    sai[j] = u
+                    del sai[i]
+                    junto = True
+                    break
+            if junto:
+                break
+    return sai
+
+
+def camara_fixa(cam):
+    """Câmara nivelada, como numa fotografia de arquitetura."""
+    a, d = math.radians(36), 120
+    alvo = Vector((7, 0, 0))
+    cam.location = (alvo.x - math.sin(a) * d, alvo.y - math.cos(a) * d, 19)
+    cam.rotation_euler = (math.pi / 2, 0, -a)
+    cam.data.shift_x, cam.data.shift_y = -.53, .165
+
+
+def main():
+    s = bpy.context.scene
+    cam = preparar()
+    camara_fixa(cam)
+    modo = sys.argv[5]
+    if modo in ('digital', 'pronto', 'obra'):
+        cena_parada(modo)
+        gravar(modo)
+        return
+    cena_parada('obra')
+    mexe = coleccao('mexe')
+    L, A = s.render.resolution_x, s.render.resolution_y
+    for i in [int(x) for x in sys.argv[6:]] or range(N):
+        esvaziar(mexe)
+        movimento(i / N)
+        for nome, m, liso in MOVEIS:
+            antes = set(mexe.objects)
+            m.objetos(nome, liso)
+            for o in set(mexe.objects) - antes:
+                o['grupo'] = nome
+        s.render.use_border = s.render.use_crop_to_border = True
+        info = []
+        for k, (a, b, c, d) in enumerate(zonas(mexe, cam)):
+            s.render.border_min_x, s.render.border_max_x = a / L, c / L
+            s.render.border_min_y, s.render.border_max_y = b / A, d / A
+            gravar(f'{i:03d}_{k}')
+            info.append([a, A - d, c, A - b])
+        with open(os.path.join(PASTA, f'{i:03d}.json'), 'w') as f:
+            json.dump(info, f)
+
+
+main()

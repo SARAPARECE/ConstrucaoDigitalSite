@@ -150,20 +150,25 @@ para o voltar a ligar basta pedir: é repor o botão no cabeçalho.
 ficheiro de `conteudo/`. Abre a página no browser, carrega em F12 e vê a consola:
 a mensagem a vermelho diz o ficheiro e a linha do erro.
 
-## Obra interativa no topo da página inicial
+## Obra em 3D no topo da página inicial
 
-O topo mostra um edifício que passa de modelo digital a obra construída quando o
-rato vai da esquerda para a direita, e volta atrás no sentido contrário. As gruas e os
-carros acompanham. Sem rato no topo, ou no telemóvel, a obra avança sozinha.
+O topo é uma obra em 3D desenhada ao vivo. O rato roda a vista e faz avançar a
+obra, do modelo digital ao edifício pronto; sem rato, ou no telemóvel, avança sozinha.
+Ao passar o rato por um equipamento ou material aparece uma etiqueta.
 
-São dois vídeos em `assets/video/`: `topo.mp4`, que `assets/js/topo.js` faz avançar e
-recuar com o rato, e `topo-telemovel.mp4`, que corre sozinho em repetição. Enquanto o
-vídeo carrega, vê-se a imagem `assets/img/topo/capa.webp`. O edifício é inventado e
-foi modelado para este site. Para o alterar, mudar a cena em `ferramentas/topo/cena.py`
-(Blender, com `pip install bpy`) e correr os três passos, nesta ordem:
+- **Mudar os textos das etiquetas:** `conteudo/obra3d.js`.
+- `assets/3d/obra.bin.gz` é o modelo e `assets/3d/ceu.webp` o céu (fotografia
+  "Spruit Sunrise", de Poly Haven, licença CC0).
+- `assets/img/topo/capa.webp` aparece enquanto o 3D carrega e em browsers sem 3D.
+- `assets/js/obra3d.js` é gerado: não o editar à mão.
+
+O edifício é inventado e foi modelado para este site. Para mudar o que se move, a luz
+ou as cores, editar `ferramentas/topo/obra3d.src.js` e correr, nessa pasta:
 
 ```
-python ferramentas/topo/cena.py cenas 36 1920 24
-python ferramentas/topo/intermedias.py rife49_ensemble_True_scale_1_sim.onnx cenas imagens
-sh ferramentas/topo/video.sh imagens
+npm install
+npm run compilar
 ```
+
+Para mudar as formas, editar `cena.py` ou `exportar.py` e correr
+`python exportar.py ../../assets/3d/obra.bin.gz 24` (precisa de `pip install bpy`).

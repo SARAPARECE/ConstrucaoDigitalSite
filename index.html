@@ -18,8 +18,8 @@
     <header class="site-header" id="topo" data-componente="cabecalho"></header>
 
     <section class="hero" aria-labelledby="hero-title">
-      <!-- Obra interativa: assets/js/topo.js liga os vídeos de assets/video/ ao rato -->
-      <div class="hero-modelo" data-topo data-video="assets/video/topo.mp4" data-video-telemovel="assets/video/topo-telemovel.mp4" aria-hidden="true"></div>
+      <!-- Obra em 3D, ligada ao rato: assets/js/obra3d.js -->
+      <div class="hero-modelo" data-obra3d data-pasta="assets/3d/" aria-hidden="true"></div>
       <div class="container hero-content">
         <div class="hero-copy">
           <p class="eyebrow"><span class="dash">_</span> Formação · Comunidade · Inovação</p>
@@ -35,12 +35,9 @@
             <a class="btn btn-primary" href="#especializacao">Explorar cursos <i class="ico ico-arrow" aria-hidden="true"></i></a>
             <a class="btn btn-outline-light" href="recursos/">Recursos e comunidade</a>
           </div>
+          <div class="stats hero-numeros" role="group" aria-label="Números" data-lista="numeros"></div>
         </div>
       </div>
-    </section>
-
-    <section class="stats-band" aria-label="Números">
-      <div class="container stats" data-lista="numeros"></div>
     </section>
 
     <main id="conteudo">
@@ -192,8 +189,9 @@
     <script src="conteudo/formadores.js"></script>
     <script src="conteudo/quemsomos.js"></script>
     <script src="conteudo/parceiros.js"></script>
+    <script src="conteudo/obra3d.js"></script>
     <script src="assets/js/render.js"></script>
     <script src="assets/js/script.js"></script>
-    <script src="assets/js/topo.js" defer></script>
+    <script src="assets/js/obra3d.js" defer></script>
   </body>
 </html>

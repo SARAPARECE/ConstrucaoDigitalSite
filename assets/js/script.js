@@ -66,7 +66,13 @@ if ('IntersectionObserver' in window && menuLinks.length) {
 }
 
 /* Animação de entrada */
+document.querySelectorAll('main h2').forEach((h) => h.classList.add('reveal', 'titulo-vivo'));
 const revealElements = document.querySelectorAll('.reveal');
+/* Dentro de cada grupo, entram um a seguir ao outro */
+revealElements.forEach((el) => {
+  const irmaos = [...el.parentElement.children].filter((i) => i.classList.contains('reveal'));
+  el.style.setProperty('--ordem', irmaos.indexOf(el) % 4);
+});
 if ('IntersectionObserver' in window) {
   const observer = new IntersectionObserver(
     (entries) => {
@@ -83,6 +89,25 @@ if ('IntersectionObserver' in window) {
 } else {
   revealElements.forEach((el) => el.classList.add('visible'));
 }
+
+/* Números do topo: contam até ao valor quando aparecem */
+(function () {
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  document.querySelectorAll('[data-count]').forEach((el) => {
+    const fim = Number(el.dataset.count);
+    const final = el.textContent;
+    const duracao = 1600;
+    let inicio = null;
+    el.textContent = `0${el.dataset.suffix || ''}`;
+    const contar = (agora) => {
+      if (inicio === null) inicio = agora;
+      const u = Math.min(1, (agora - inicio) / duracao);
+      el.textContent = u < 1 ? `${Math.round(fim * (1 - (1 - u) ** 3))}${el.dataset.suffix || ''}` : final;
+      if (u < 1) requestAnimationFrame(contar);
+    };
+    setTimeout(() => requestAnimationFrame(contar), 350);
+  });
+})();
 
 /* Destaques: rotação automática, setas e indicadores. */
 (function () {

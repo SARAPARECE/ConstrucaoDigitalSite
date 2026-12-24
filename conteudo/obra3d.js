@@ -11,7 +11,6 @@ window.CONTEUDO = window.CONTEUDO || {};
 
 window.CONTEUDO.obra3d = {
   dica: 'Passa o rato pela obra e descobre o que lá está',
-  dicaToque: 'Toca nos pontos para saberes o que são',
 
   etiquetas: {
     /* ---------- Equipamentos ---------- */

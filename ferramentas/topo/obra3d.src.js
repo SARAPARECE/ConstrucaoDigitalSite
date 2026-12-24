@@ -27,7 +27,7 @@ async function iniciar(palco) {
   const leve = matchMedia('(max-width: 860px), (pointer: coarse)').matches;
 
   /* Telemóveis e placas integradas desenham diretamente no ecrã, sem o brilho das luzes: é muito mais leve */
-  const placa = (() => {
+  const placa = leve ? '' : (() => {
     const g = document.createElement('canvas').getContext('webgl2');
     if (!g) return '';
     const x = g.getExtension('WEBGL_debug_renderer_info'), nome = String(g.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : g.RENDERER));
@@ -593,7 +593,7 @@ async function iniciar(palco) {
   }
 
   /* ---------- Etiquetas: o que está debaixo do rato ---------- */
-  const { etiquetas = {}, dica = '', dicaToque = '' } = window.CONTEUDO?.obra3d || {};
+  const { etiquetas = {}, dica = '' } = window.CONTEUDO?.obra3d || {};
   const caixa = (x0, x1, y0, y1, z0, z1) => new Box3(new Vector3(x0, y0, z0), new Vector3(x1, y1, z1));
   const _inv = new Matrix4(), _b = new Box3();
   function caixaDe(no, fundo = true) {
@@ -706,8 +706,9 @@ async function iniciar(palco) {
   const pista = document.createElement('div');
   pista.className = 'obra-pista';
   pista.setAttribute('aria-hidden', 'true');
-  pista.textContent = matchMedia('(hover: hover)').matches ? dica : dicaToque;
-  hero.append(ficha, pista);
+  pista.textContent = dica;
+  hero.append(ficha);
+  if (matchMedia('(hover: hover)').matches && !estreito.matches) hero.append(pista);   /* sem rato não há aviso */
   const pontos = alvos.filter((a) => a.ponto).map((a) => {
     const e = document.createElement('i');
     e.className = 'obra-ponto';
@@ -779,7 +780,7 @@ async function iniciar(palco) {
 
   /* ---------- Ciclo ---------- */
   const INICIO = 0.56;
-  let nivel = INICIO, alvo = INICIO, comando = false, visivel = true, pedido = 0, antes = 0, relogio = 4, quadro = 0, arranque = 0, nitidez = 1;
+  let nivel = INICIO, alvo = INICIO, comando = false, visivel = true, pronto = false, pedido = 0, antes = 0, relogio = 4, quadro = 0, arranque = 0, nitidez = 1;
   let fase = Math.acos(1 - 2 * INICIO);
   let compositor, brilho;
   if (!direto) {
@@ -850,8 +851,8 @@ async function iniciar(palco) {
     vigiar(agora - antes);
     const dt = Math.min(0.05, (agora - antes) / 1000 || 0.016);
     antes = agora;
-    /* Arranca devagar, a partir da posição da imagem parada */
-    arranque = Math.min(1, arranque + dt / 1.8);
+    /* Arranca suavemente, a partir da posição da imagem parada, enquanto o 3D surge por cima dela */
+    arranque = Math.min(1, arranque + dt / 0.7);
     const ritmo = arranque * arranque * (3 - 2 * arranque);
     relogio += dt * ritmo;
     if (preso) { comando = true; alvo = nivel; if (relogio > preso) { preso = 0; escolher(null); largar(); } }
@@ -866,7 +867,7 @@ async function iniciar(palco) {
     continuar();
   }
   function continuar() {
-    if (visivel && !document.hidden && !calmo && !pedido && !palco.dataset.parado) pedido = requestAnimationFrame(passo);
+    if (pronto && visivel && !document.hidden && !calmo && !pedido && !palco.dataset.parado) pedido = requestAnimationFrame(passo);
   }
   hero.style.touchAction = 'pan-y';
   const posicao = (e) => {
@@ -905,10 +906,11 @@ async function iniciar(palco) {
   mundo.traverse((o) => { if (o.isMesh && o !== carga && o !== abobada && !o.isPoints) { o.updateMatrix(); o.matrixAutoUpdate = false; } });
   mexer(relogio);
   ajustar(DEGRAUS[degrau]);
-  await render.compileAsync(cena, camara).catch(() => {});
+  /* ajustar() já desenhou o primeiro quadro, com tudo compilado: mostra-se logo e em movimento */
   palco.append(render.domElement);
   hero.classList.add('topo-vivo');
-  new ResizeObserver(medir).observe(palco);
+  pronto = true;
+  new ResizeObserver(() => { if (palco.clientWidth !== largura || palco.clientHeight !== altoPalco) medir(); }).observe(palco);
   /* Para os testes: desenha um instante certo */
   palco.instante = (u, ox = 0, oy = 0, t = 4) => { nivel = u; olhar.x = ox; olhar.y = oy; mexer(t); render.shadowMap.needsUpdate = true; desenhar(); return render.info.render; };
   palco.estado = () => ({ degrau, fixo, mediaAntes, placa, direto, programas: render.info.programs.length });

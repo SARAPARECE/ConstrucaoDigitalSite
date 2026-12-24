@@ -12,12 +12,12 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="assets/css/style.css?v=c7d644f1" />
+    <link rel="stylesheet" href="assets/css/style.css?v=3c2165b0" />
     <!-- A imagem e o 3D do topo começam a descarregar logo, enquanto o título entra -->
     <link rel="preload" href="assets/img/topo/capa.webp" as="image" media="(min-width: 861px)" fetchpriority="high" />
     <link rel="preload" href="assets/img/topo/capa-telemovel.webp" as="image" media="(max-width: 860px)" fetchpriority="high" />
-    <link rel="preload" href="assets/3d/obra.bin.gz" as="fetch" crossorigin fetchpriority="low" />
-    <link rel="preload" href="assets/3d/ceu.webp" as="image" crossorigin fetchpriority="low" />
+    <link rel="preload" href="assets/3d/obra.bin.gz" as="fetch" crossorigin fetchpriority="high" />
+    <link rel="preload" href="assets/3d/ceu.webp" as="image" crossorigin fetchpriority="high" />
   </head>
   <body>
     <a class="skip-link" href="#conteudo">Saltar para o conteúdo</a>
@@ -201,6 +201,6 @@
     <script src="conteudo/obra3d.js"></script>
     <script src="assets/js/render.js?v=35ff520b"></script>
     <script src="assets/js/script.js?v=fcebdefb"></script>
-    <script src="assets/js/obra3d.js?v=af357136" defer></script>
+    <script src="assets/js/obra3d.js?v=28e89f3a" defer fetchpriority="high"></script>
   </body>
 </html>

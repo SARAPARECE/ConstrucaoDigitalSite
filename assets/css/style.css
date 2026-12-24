@@ -588,7 +588,7 @@ p {
   display: block;
   width: 100%;
   height: 100%;
-  animation: topo-surge 1.2s ease-in-out;
+  animation: topo-surge 0.5s ease-out;
 }
 
 @keyframes topo-surge {
@@ -681,14 +681,10 @@ p {
   opacity: 1;
 }
 
+/* No telemóvel não há rato: sem aviso */
 @media (max-width: 860px) {
   .obra-pista {
-    top: auto;
-    right: 0;
-    bottom: 422px;
-    left: 0;
-    width: max-content;
-    margin: 0 auto;
+    display: none;
   }
 }
 

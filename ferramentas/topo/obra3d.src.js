@@ -904,6 +904,20 @@ async function iniciar(palco) {
 
   cena.matrixWorldAutoUpdate = false;   /* é feito uma vez por quadro, em desenhar() */
   mundo.traverse((o) => { if (o.isMesh && o !== carga && o !== abobada && !o.isPoints) { o.updateMatrix(); o.matrixAutoUpdate = false; } });
+  /* Compila todos os materiais em paralelo antes do primeiro quadro. Um a um, no Windows, são mais de 3 segundos parados.
+     O three.js conta os planos de corte pelo último objeto desenhado: por isso todos têm dois e desenha-se antes um triângulo com dois. */
+  const dois = [nada(), nada()];
+  cena.traverse((o) => { if (o.material && !o.material.clippingPlanes) o.material.clippingPlanes = dois; });
+  const amostra = new Scene();
+  amostra.add(new Mesh(new BufferGeometry().setAttribute('position', new BufferAttribute(new Float32Array(9), 3)), new ShaderMaterial({
+    clippingPlanes: dois, vertexShader: 'void main(){gl_Position=vec4(0.);}', fragmentShader: 'void main(){gl_FragColor=vec4(0.);}'
+  })));
+  amostra.children[0].frustumCulled = false;
+  if (compositor) render.setRenderTarget(compositor.renderTarget1);
+  render.render(amostra, camara);
+  const compilado = render.compileAsync(cena, camara);
+  render.setRenderTarget(null);
+  await compilado;
   mexer(relogio);
   ajustar(DEGRAUS[degrau]);
   /* ajustar() já desenhou o primeiro quadro, com tudo compilado: mostra-se logo e em movimento */
